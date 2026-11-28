@@ -1,0 +1,1967 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08111f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Erdem Üretim">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Erdem Tekstil Üretim Paneli</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: production ledger — top bar + section tabs (bottom bar on phones); föy pages mirror the paper sheet: header grid, quantity tables, stage pipeline. */
+:root {
+  --bg: #08111f; --paper: #101c30; --ink: #eaf0fa; --muted: #a3b2c9; --line: #22324d;
+  --accent: #74a6ff; --accent-bg: #2563d9; --accent-ink: #ffffff; --stamp: #ff7a6e; --warn: #ffb54d; --warn-bg: #33260e; --ok: #63d69d; --ok-bg: #102c1e; --err-bg: #3a1719; --chip: #18263f;
+  --glow: 0 0 0 1px #3d7bff, 0 0 18px rgba(61, 123, 255, .45);
+  --display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+body { background: radial-gradient(1200px 520px at 85% -120px, #17305a 0%, transparent 60%), radial-gradient(900px 600px at -10% 110%, #0f2240 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--ink); font: 15px/1.5 var(--body); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper) }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: -0.01em }
+h1 { font-size: 1.6rem; font-weight: 800 } h2 { font-size: 1.1rem; font-weight: 700 } h3 { font-size: .98rem; font-weight: 700 }
+p { margin: 0 }
+button, select, input, textarea { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.gut { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+.foot { max-width: 1100px; margin: 28px auto 110px; display: flex; gap: 12px; align-items: center; justify-content: flex-end; font-size: .8rem; color: var(--muted) }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: #08111f; border-bottom: 1px solid var(--line) }
+.bar-in { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-block: 10px }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--ink); text-decoration: none; background: none; border: 0; padding: 0; text-align: left }
+.brand svg { width: 40px; height: 28px; flex: none }
+.brand b { display: block; font: 800 1.15rem/1.1 var(--display); letter-spacing: .04em }
+.brand small { display: block; font: 600 .66rem var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--muted) }
+.role { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted) }
+.role select { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-height: 36px; padding: 0 8px; max-width: 170px }
+.role-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--chip); padding: 0 14px; font-size: .9rem; font-weight: 600 }
+.role-btn svg { width: 18px; height: 18px }
+.role-btn[hidden] { display: none }
+.role-btn:disabled { cursor: default; opacity: 1 }
+main.home { padding-block: 16px }
+.welcome { min-height: calc(100dvh - var(--bar-h, 62px) - 32px - env(safe-area-inset-bottom, 0px)); display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px }
+/* tiles fill the free height but never shrink below their content: nothing is ever cut off, even with large phone text */
+.tiles { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(auto, 1fr)) }
+.tile { display: grid; grid-template-columns: 52px minmax(0, 1fr) 18px; gap: 4px 14px; align-items: center; align-content: center; text-align: left; padding: 16px; border-radius: 16px;
+  border: 1px solid var(--line); background: linear-gradient(160deg, #15233b, #0d182b); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.04) }
+.tile svg.ic { width: 46px; height: 46px; color: var(--accent); grid-row: span 2 }
+.tile svg.go { width: 18px; height: 18px; color: var(--muted); grid-row: span 2; grid-column: 3 }
+.tile b { font: 700 1.2rem/1.2 var(--display); align-self: end; overflow-wrap: normal; hyphens: none }
+.tile span { font-size: .88rem; line-height: 1.35; color: var(--muted); align-self: start; grid-column: 2 }
+.tile:hover { border-color: #3d7bff }
+.tile[aria-pressed="true"] { border-color: #3d7bff; box-shadow: var(--glow) }
+@media (max-width: 560px) {
+  .tiles { gap: 10px }
+  .tile { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px; border-radius: 14px }
+  .tile svg.ic { width: 26px; height: 26px; grid-row: auto }
+  .tile svg.go { display: none }
+  .tile b { grid-column: 1; align-self: center; font-size: .98rem }
+  .tile span { grid-column: 1 / -1; font-size: .78rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+  .kpi-strip svg { display: none }
+  .kpi-strip > div { padding: 8px 4px }
+  .kpi-strip span { font-size: .66rem }
+}
+.kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(160deg, #15233b, #0d182b); overflow: hidden }
+.kpi-strip > div { display: grid; justify-items: center; align-content: center; gap: 2px; padding: 10px 6px; border-left: 1px solid var(--line); text-align: center; min-width: 0 }
+.kpi-strip > div:first-child { border-left: 0 }
+.kpi-strip svg { width: 24px; height: 24px; color: var(--accent) }
+.kpi-strip span { font-size: .8rem; color: var(--muted); line-height: 1.2 }
+.kpi-strip b { font: 700 1.4rem/1.1 var(--display); font-variant-numeric: tabular-nums }
+.tabs { display: flex; gap: 4px; width: 100%; overflow-x: auto }
+.tabs a { white-space: nowrap; text-decoration: none; color: var(--muted); font-weight: 600; font-size: .9rem; padding: 8px 12px; border-radius: 8px }
+.tabs a[aria-current="page"] { background: var(--ink); color: var(--paper) }
+.tabs .n { font-family: var(--mono); font-size: .75rem; margin-left: 4px }
+main { max-width: 1100px; margin: 0 auto; padding-block: 18px 96px; display: grid; gap: 16px }
+@media (max-width: 720px) {
+  .tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; background: var(--paper); border-top: 1px solid var(--line); justify-content: space-around; gap: 0;
+    padding: 4px max(4px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)) }
+  .tabs a { flex: 1; text-align: center; font-size: .72rem; padding: 8px 2px; min-height: 48px; display: grid; place-items: center; line-height: 1.15 }
+  .tabs a[aria-current="page"] { background: var(--chip); color: var(--ink) }
+}
+.panel { background: linear-gradient(160deg, #13213a, #0e192c); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; display: grid; gap: 12px; align-content: start }
+.label { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: #8fb0e0; font-weight: 600 }
+.muted { color: var(--muted) } .small { font-size: .85rem }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) }
+.kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)) }
+.kpi { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px }
+.kpi b { display: block; font: 600 1.6rem/1.2 var(--mono); font-variant-numeric: tabular-nums }
+.kpi.alert b { color: var(--stamp) }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.between { justify-content: space-between }
+.btn { min-height: 44px; border-radius: 10px; border: 1px solid var(--accent-bg); background: var(--accent-bg); color: var(--accent-ink); padding: 0 16px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; justify-content: center }
+.btn.ghost { background: transparent; color: var(--accent); border-color: var(--accent) }
+.btn.danger { border-color: var(--stamp); background: transparent; color: var(--stamp) }
+.btn:disabled { opacity: .45; cursor: not-allowed }
+.pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px; font-size: .78rem; font-weight: 600; background: var(--chip); white-space: nowrap }
+.pill.go { background: var(--warn-bg); color: var(--warn) } .pill.done { background: var(--ok-bg); color: var(--ok) } .pill.err { background: var(--err-bg); color: var(--stamp) }
+.list { display: grid; gap: 10px }
+.card { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; text-align: left; width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; color: inherit; text-decoration: none }
+.card:hover { border-color: var(--accent) }
+.card .t { font-family: var(--display); font-weight: 800; font-size: 1.1rem }
+.card .meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: .85rem }
+.thumb { width: 40px; height: 58px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 6px; grid-row: span 2 }
+.thumb.ph { display: grid; place-items: center; font: 700 .7rem var(--mono); color: var(--muted); background: var(--chip) }
+.bar-prog { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; grid-column: 2 / -1 }
+.bar-prog i { display: block; height: 100%; background: var(--ok) }
+.scroll { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: .9rem }
+th, td { border-bottom: 1px solid var(--line); padding: 7px 9px; text-align: left; white-space: nowrap }
+th { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600 }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums }
+tfoot td { font-weight: 600; border-bottom: 0 }
+.ok { color: var(--ok) } .bad { color: var(--stamp) } .wrn { color: var(--warn) }
+.issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.issues li { border-radius: 8px; padding: 8px 12px; font-size: .9rem; background: var(--chip) }
+.issues li.error { background: var(--err-bg); color: var(--stamp) } .issues li.warn { background: var(--warn-bg); color: var(--warn) }
+.issues a { color: inherit; font-weight: 600 }
+.sheet-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--paper) }
+.sheet-head > div { padding: 9px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0 }
+.sheet-head .v { font-weight: 600; overflow-wrap: anywhere }
+.media { display: grid; gap: 12px; grid-template-columns: minmax(0, 140px) minmax(0, 1fr); align-items: start }
+.media img { width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 8px }
+.field { display: grid; gap: 4px; font-size: .88rem; min-width: 0 }
+.field > span { font-weight: 600 }
+.field input, .field select, .field textarea, td input, td select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 8px 10px }
+td input, td select { min-height: 38px; padding: 4px 8px; min-width: 64px }
+.field.flag input, .field.flag textarea, input.flag { border-color: var(--warn); background: var(--warn-bg) }
+.form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)) }
+.verify { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0 }
+.verify label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn) }
+.verify input { width: 22px; height: 22px; flex: none; margin-top: 1px }
+.status-line { font-size: .88rem; min-height: 1.3em }
+.status-line.bad { color: var(--stamp) } .status-line.ok { color: var(--ok) }
+.empty { text-align: center; padding: 28px 12px; color: var(--muted) }
+.steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px }
+.step { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--paper); min-width: 0 }
+.step b { display: block; font: 600 1.05rem var(--mono) }
+.step .label { color: var(--muted) }
+.step.cur { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+@media (max-width: 560px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)) } .media { grid-template-columns: minmax(0, 110px) minmax(0, 1fr) } }
+.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.hist li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: .88rem }
+.hist time { font-family: var(--mono); font-size: .78rem; color: var(--muted) }
+.notice { border-radius: 10px; padding: 10px 14px; background: var(--warn-bg); color: var(--warn); font-size: .9rem }
+.preview { max-height: 360px; object-fit: contain; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 8px }
+.tabs[hidden] { display: none }
+.st-card { display: grid; gap: 12px }
+.st-head { display: flex; gap: 12px; align-items: center }
+.st-head img, .st-head .ph { width: 56px; height: 76px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 6px; flex: none }
+.st-head .ph { display: grid; place-items: center; font: 700 .7rem var(--mono); color: var(--muted); background: var(--chip) }
+.st-id { font: 600 1.25rem/1.2 var(--mono) }
+@media (max-width: 560px) { .st-card th, .st-card td { padding: 7px 5px } .st-card th { letter-spacing: 0; font-size: .64rem } .st-card td { font-size: .86rem } }
+.st-form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); align-items: end }
+.tabs-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.tabs-2 button { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--muted); font-weight: 600 }
+.tabs-2 button[aria-pressed="true"] { border-color: #3d7bff; background: #16305e; color: var(--ink) }
+.paste { min-height: 56px; border: 2px dashed var(--line); border-radius: 12px; padding: 14px; color: var(--muted); font-size: .9rem; outline: none; background: rgba(255,255,255,.02) }
+.paste:focus { border-color: var(--accent); color: var(--ink) }
+.file-btn { position: relative; overflow: hidden; cursor: pointer }
+.file-btn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 40px }
+.file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+.qt th:first-child, .qt td:first-child { position: sticky; left: 0; background: #12203a; z-index: 1 }
+.qt tbody tr.cur td { background: color-mix(in srgb, var(--accent) 8%, var(--paper)) }
+.is-cut { border-left: 4px solid var(--accent) }
+.foy-head { grid-template-columns: minmax(0, 1fr) 180px; gap: 16px; align-items: start }
+.fh-main { display: grid; gap: 10px; min-width: 0 }
+.fh-ids { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: flex-end }
+.fh-no { font: 600 1.9rem/1.1 var(--mono); letter-spacing: -0.01em; margin: 0 }
+.fh-model { color: var(--accent) }
+.fh-name { font-weight: 600; font-size: 1.02rem }
+.fh-grid { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+.fh-grid > div { padding: 8px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0 }
+.fh-grid dd { margin: 0; font-weight: 600; overflow-wrap: anywhere }
+.fh-grid.one { grid-template-columns: 1fr }
+.fh-img { margin: 0; display: grid; gap: 6px }
+.fh-frame { display: grid; place-items: center; height: 230px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; text-align: center }
+.fh-frame img { max-width: 100%; max-height: 100%; object-fit: contain }
+@media (max-width: 720px) { .foy-head { grid-template-columns: 1fr } .fh-frame { height: 200px } .fh-no { font-size: 1.5rem } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px }
+.chip.on { border-color: #3d7bff; background: #16305e; color: var(--ink) }
+.chip .n { font-family: var(--mono); color: var(--warn) }
+.chip { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 6px 12px; min-height: 36px; font-size: .85rem; font-weight: 600; color: var(--ink) }
+.chip.error { background: var(--err-bg); color: var(--stamp); border-color: transparent } .chip.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent }
+.chip.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; display: inline-flex; align-items: center }
+.pct { display: inline-block; width: 56px; height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; margin-right: 8px; vertical-align: middle }
+.pct i { display: block; height: 100%; background: var(--ok) }
+.ftabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); margin: -4px -4px 0 }
+.ftabs button { border: 0; background: none; padding: 10px 14px; min-height: 44px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap }
+.ftabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent) }
+.ftabs .n { font-family: var(--mono); font-size: .75rem; margin-left: 6px; color: var(--muted) }
+tr.void td { color: var(--muted) }
+.cancel-box { border: 1px solid var(--stamp); border-radius: 10px; padding: 12px 14px; display: grid; gap: 10px }
+</style>
+
+</head>
+<body>
+<header class="bar"><div class="bar-in gut">
+  <button type="button" class="brand" id="brand" aria-label="Ana sayfa"><svg viewBox="0 0 40 28" aria-hidden="true"><g fill="#eaf0fa"><path d="M9 2h28l-2 5H7z"/><path d="M6 11h24l-2 5H4z"/><path d="M3 20h28l-2 5H1z"/></g></svg><span><b>ERDEM TEKSTİL</b><small>Üretim paneli</small></span></button>
+  <button type="button" id="role-btn" class="role-btn" hidden></button>
+  <nav class="tabs" id="tabs" aria-label="Bölümler"></nav>
+</div></header>
+<main class="gut" id="view"></main>
+<footer class="gut foot" id="foot"></footer>
+<script src="config.js"></script>
+<script>window.ERDEM_READY = new Promise((r) => { window.__erdemResolve = r; setTimeout(() => r({ failed: 'load' }), 45000); });</script>
+<script type="module" src="boot.js"></script>
+
+<script>
+(() => {
+  // ================================================================ constants
+  // One journey: kesim → dikim (in-house or Atölye fason) → ütü-paket (in-house or fason) → finished-goods store → customer.
+  // A fason return of the stage's own process (fason/from) counts as that stage's output.
+  const STAGES = [
+    { key: 'kesim', label: 'Kesim', who: 'Kesimhane' },
+    { key: 'dikim', label: 'Dikim', who: 'Dikimhane', fason: 'Atölye', from: 'kesim' },
+    { key: 'utupaket', label: 'Ütü-Paket', who: 'Dikimhane', fason: 'Ütü-Paket', from: 'dikim' },
+    { key: 'depo', label: 'Bitmiş ürün depo', who: 'Depo' },
+    { key: 'sevk', label: 'Müşteriye sevk', who: 'Sevkiyat' },
+  ];
+  // earlier stage names: paketleme → ütü-paket, sevkiyat → müşteriye sevk; kalite records are kept but not counted
+  const LEGACY_STAGE = { kalite: null, paketleme: 'utupaket', sevkiyat: 'sevk' };
+  const stageOf = (m) => (Object.prototype.hasOwnProperty.call(LEGACY_STAGE, m.stage) ? LEGACY_STAGE[m.stage] : m.stage);
+  const stageLabel = (k) => (k === 'kalite' ? 'Kalite (eski kayıt, sayılmaz)' : STAGES.find((s) => s.key === (Object.prototype.hasOwnProperty.call(LEGACY_STAGE, k) ? LEGACY_STAGE[k] : k))?.label || k);
+  const completes = (x) => STAGES.some((s) => s.fason === x.process && s.from === x.from);
+  // Six roles, chosen from tiles. Yönetim and Planlama see the whole panel; the others see only their own screen.
+  const ROLES = ['Yönetim', 'Planlama', 'Kesimhane', 'Dikimhane', 'Sevkiyat', 'Depo'];
+  const ROLE_LABEL = { 'Depo': 'Stok & Depo' };
+  const roleLabel = (r) => ROLE_LABEL[r] || r;
+  const ROLE_INFO = { 'Yönetim': 'Tüm föyler, onaylar, uyarılar ve raporlar', 'Planlama': 'Föy hazırlama, aksesuar ve firmalar', 'Kesimhane': 'Föy talimatına göre yapılan kesim',
+    'Dikimhane': 'Dikimden çıkan adet ve ilerleme', 'Sevkiyat': 'Fasona giden ve gelen ürünler', 'Depo': 'Kumaş ve malzeme stokları' };
+  const LEGACY_ROLE = { 'Fabrika Müdürü': 'Yönetim', 'Üretim Sorumlusu': 'Yönetim', 'Dikim Sorumlusu': 'Dikimhane' }; // earlier role names still map
+  const svg = (paths, cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('fill', 'none'); e.setAttribute('stroke', 'currentColor');
+    e.setAttribute('stroke-width', '1.6'); e.setAttribute('stroke-linecap', 'round'); e.setAttribute('stroke-linejoin', 'round'); e.setAttribute('aria-hidden', 'true'); if (cls) e.setAttribute('class', cls); e.innerHTML = paths; return e; };
+  const ICON = {
+    'Yönetim': '<path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/>',
+    'Planlama': '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    'Kesimhane': '<circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M7.8 16.2 17 4M16.2 16.2 7 4"/>',
+    'Dikimhane': '<path d="M4 18h16M6 18v-3M5 9h11a3 3 0 0 1 3 3v3H9V9"/><path d="M5 9V6h12v3M12 15v3"/><circle cx="14.5" cy="12" r=".6"/>',
+    'Sevkiyat': '<path d="M2.5 6.5h11v9h-11zM13.5 9.5h4l3 3v3h-7z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',
+    'Depo': '<path d="m12 3 4 2.3v4.6L12 12 8 9.9V5.3z"/><path d="m8 12 4 2.3v4.6L8 21l-4-2.1v-4.6z"/><path d="m16 12 4 2.3v4.6L16 21l-4-2.1v-4.6z"/>',
+    go: '<path d="m9 6 6 6-6 6"/>', user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+    foy: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', warn: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/>',
+  };
+  const FIELD_TR = { customer: 'Müşteri', partyNo: 'Parti no', modelCode: 'Model no', modelName: 'Model adı', productType: 'Ürün', fabric: 'Kumaş', composition: 'Kompozisyon', labelBrand: 'Etiket', cuttingDate: 'Kesim tarihi', dueDate: 'Termin', workshop: 'Atölye', sizes: 'Bedenler', sections: 'Adet tablosu', notes: 'Notlar', measurements: 'Ölçüler', decorations: 'Baskı / aksesuar' };
+  const KIND = { requested: 'İstenen', ordered: 'Sipariş', cut: 'Kesim planı', other: 'Diğer' };
+  // Station roles see only their own stage: model, colour, size, quantity — nothing else.
+  const STATION_OF = { 'Kesimhane': 'kesim', 'Dikimhane': 'dikim' };
+  const ownScreen = (r) => !!STATION_OF[r] || ['Depo', 'Planlama', 'Sevkiyat'].includes(r);
+  // Sevkiyat records goods sent out to, and received back from, outside processes (fason).
+  const FASON = ['Atölye', 'Ütü-Paket', 'Baskı', 'Nakış', 'Biyeci', 'Yakacı', 'Yıkamacı', 'Patçı', 'Laminasyoncu'];
+  const FASON_FROM = { kesim: 'Kesimden', dikim: 'Dikimden' };
+  // Planlama orders accessories and iron/pack materials per föy; Depo's receipts close them.
+  const AKSESUAR = ['Fermuar', 'Düğme', 'Jelatin', 'Etiket', 'Ekstrafor', 'Tela'];
+  const MAT_GROUPS = { 'Aksesuar': AKSESUAR, 'Ütü-Paket': ['Poşet', 'Koli', 'Askı', 'Karton', 'Barkod etiketi', 'Koli bandı'] };
+  // Yönetim's menu; yeni / uretim / uyarilar stay reachable by link but are not repeated in the menu
+  const VIEWS = [['panel', 'Gözden kaçanlar'], ['foyler', 'Föyler'], ['roller', 'Roller']];
+  const ROUTES = ['panel', 'foyler', 'yeni', 'uretim', 'uyarilar', 'roller'];
+
+  // ================================================================ state
+  const S = {
+    db: null, user: null, assets: null, sample: null, imagesOk: false,
+    uid: null, canWrite: null, canEdit: false, role: null, roleLoaded: false, pickRole: false,
+    foyler: new Map(), siparisler: new Map(), hareketler: [], stok: [], gecmis: [], roller: new Map(),
+    malzSip: [], sevkler: [], hatalar: [], kesimOnay: new Map(), talepler: new Map(), names: {},
+    loaded: { foyler: false, siparisler: false, hareketler: false, stok: false, gecmis: false, malzemeSiparisleri: false, sevkler: false, hatalar: false, kesimOnay: false }, slow: false, error: null,
+    irs: { busy: false, msg: '', bad: false }, downloads: null,
+    q: '', filter: 'Aktif', drafts: {}, newFoy: null, ai: { busy: false, msg: '', ctl: null }, msg: {},
+  };
+  const view = document.getElementById('view');
+
+  // ================================================================ helpers
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'value') e.value = v;
+      else if (k === 'checked') e.checked = !!v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c instanceof Node ? c : String(c));
+    return e;
+  };
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  // ---- number and date parsing (Paket 1). Empty, invalid and a real zero are kept apart; nothing is silently rounded.
+  const MAX_QTY = 10000000;
+  /** Piece count: whole number 0..MAX_QTY. A dot is accepted only as a thousands separator (1.496). */
+  function parseQty(v) {
+    const t = String(v ?? '').trim().replace(/\s/g, '');
+    if (!t) return { empty: true, error: 'boş bırakılamaz' };
+    if (!/^\d+$/.test(t) && !/^\d{1,3}(\.\d{3})+$/.test(t)) return { error: /[,.]/.test(t) ? 'tam sayı olmalı (ondalık olamaz)' : 'geçersiz sayı' };
+    const n = Number(t.replace(/\./g, ''));
+    if (!Number.isSafeInteger(n) || n > MAX_QTY) return { error: `en fazla ${MAX_QTY.toLocaleString('tr-TR')} olabilir` };
+    return { value: n };
+  }
+  const UNIT_DP = { kg: 3, m: 3, adet: 0, top: 0 };
+  /** Stock amount in Turkish format (1.250,5); decimal places limited by unit; must be > 0. */
+  function parseAmount(v, unit) {
+    const t = String(v ?? '').trim().replace(/\s/g, '');
+    if (!t) return { empty: true, error: 'boş bırakılamaz' };
+    let n;
+    if (t.includes(',')) {
+      const parts = t.split(',');
+      if (parts.length !== 2 || !/^(\d+|\d{1,3}(\.\d{3})+)$/.test(parts[0]) || !/^\d+$/.test(parts[1])) return { error: 'geçersiz sayı' };
+      const max = UNIT_DP[unit] ?? 0;
+      if (parts[1].length > max) return { error: max ? `${unit} için en fazla ${max} ondalık basamak` : `${unit} tam sayı olmalı` };
+      n = Number(parts[0].replace(/\./g, '') + '.' + parts[1]);
+    } else if (/^\d+$/.test(t) || /^\d{1,3}(\.\d{3})+$/.test(t)) n = Number(t.replace(/\./g, ''));
+    else return { error: 'ondalık için virgül kullanın (örn. 12,5)' };
+    if (!Number.isFinite(n) || n <= 0) return { error: "0'dan büyük olmalı" };
+    if (n > MAX_QTY) return { error: 'çok büyük' };
+    return { value: n };
+  }
+  /** Real calendar date YYYY-MM-DD between 2000 and 2100. */
+  function isValidDate(v) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return false;
+    const [y, m, d] = String(v).split('-').map(Number); const dt = new Date(Date.UTC(y, m - 1, d));
+    return y >= 2000 && y <= 2100 && dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
+  const int = (v) => { const r = parseQty(v); return r.error ? NaN : r.value; };
+  const fmt = (n) => (typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('tr-TR') : '—');
+  const fmtDate = (s) => { if (!s || !/^\d{4}-\d{2}-\d{2}/.test(s)) return null; const [y, m, d] = s.slice(0, 10).split('-'); return `${d}.${m}.${y}`; };
+  const fmtTime = (s) => { try { return new Date(s).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+  const norm = (s) => String(s ?? '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
+  const slug = (s) => norm(s).slice(0, 24) || 'x';
+  const rid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/[^a-z0-9]/gi, '').slice(0, 20);
+  const nowIso = () => new Date().toISOString();
+  const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const daysUntil = (iso) => Math.round((new Date(iso + 'T00:00:00') - new Date(todayIso() + 'T00:00:00')) / 86400000);
+  const openImg = (u) => {
+    try { const [h, b64] = u.split(','); const bin = atob(b64); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      window.open(URL.createObjectURL(new Blob([a], { type: /data:([^;]+)/.exec(h)[1] })), '_blank'); } catch { /* açılamadı */ }
+  };
+  const IMG = new Map();
+  const imgUrl = (u) => {
+    if (typeof u !== 'string') return null;
+    if (/^data:image\/(jpeg|png|webp);base64,/.test(u)) return u;
+    const m = /^resim:([A-Za-z0-9]+)$/.exec(u);
+    if (m) {
+      if (IMG.has(m[1])) return IMG.get(m[1]) || null;
+      IMG.set(m[1], '');
+      S.db?.doc('resimler/' + m[1]).get().then((d) => { const v = d.exists ? d.data()?.data : null; if (typeof v === 'string' && /^data:image\//.test(v)) { IMG.set(m[1], v); render(); } }).catch(() => IMG.delete(m[1]));
+      return null;
+    }
+    return /^https:\/\//.test(u) ? u : null;
+  };
+  const roleName = () => S.role || 'Rol seçilmedi';
+  const canWrite = () => !!S.db && S.canWrite !== false;
+  const go = (h) => { if (location.hash === '#' + h) render(); else location.hash = h; };
+
+  // ================================================================ domain: orders, pipeline, checks
+  /** Order data: v2 `siparisler/{id}`, or the v1 föy's own `sections` (read-only compatibility). */
+  function orderOf(id) {
+    const o = S.siparisler.get(id); const f = S.foyler.get(id) || {};
+    return { sections: arr(o ? o.sections : f.sections), sizes: arr(o ? o.sizes : f.sizes) };
+  }
+  const secTotal = (s) => arr(s.lines).reduce((a, l) => a + (Number(l.quantity) || 0), 0);
+  const byColor = (s) => { const m = new Map(); for (const l of arr(s?.lines)) { const k = norm(l.color); const c = m.get(k) || { color: l.color, qty: 0 }; c.qty += Number(l.quantity) || 0; m.set(k, c); } return m; };
+  function orderSections(id) {
+    const { sections } = orderOf(id);
+    const req = sections.find((s) => s.kind === 'requested' || s.kind === 'ordered') || sections.find((s) => s.kind !== 'cut') || null;
+    const cut = sections.find((s) => s.kind === 'cut') || null;
+    return { req, cut, sections };
+  }
+  const movesOf = (id) => S.hareketler.filter((m) => m.foyId === id);
+
+  const sum = (xs, f) => xs.reduce((a, x) => a + (Number(f(x)) || 0), 0);
+  /**
+   * Stage pipeline. Kesim's input is the föy's cut table (no table: what Kesimhane records); every later stage's input
+   * is the previous stage's good output. A stage's output = its in-house records + returns of its own fason process
+   * + repaired pieces. Side processes (baskı, nakış…) only move pieces out and back; their damaged returns leave the
+   * source stage. `home` = pieces of a stage that are physically here (not yet used by the next stage, not out at fason).
+   */
+  function pipeline(id, movesOverride, fasonOverride, hataOverride) {
+    const { cut } = orderSections(id);
+    const kesimPlan = cut;
+    const moves = (movesOverride || movesOf(id)).filter((m) => stageOf(m));
+    const fz = fasonOverride || S.sevkler.filter((x) => x.foyId === id);
+    const hz = hataOverride || S.hatalar.filter((x) => x.foyId === id);
+    const out = []; let prev = null;
+    for (const st of STAGES) {
+      const ms = moves.filter((m) => stageOf(m) === st.key);
+      const done = fz.filter((x) => x.dir === 'al' && x.process === st.fason && x.from === st.from);
+      const sent = fz.filter((x) => x.dir === 'gonder' && x.process === st.fason && x.from === st.from);
+      const side = fz.filter((x) => x.dir === 'al' && x.from === st.key && !completes(x));
+      const tamir = sum(hz.filter((h) => h.stage === st.key && h.decision === 'tamir'), (h) => h.qty);
+      const fire = sum(hz.filter((h) => h.stage === st.key && h.decision === 'fire'), (h) => h.qty);
+      const sideBad = sum(side, (x) => x.defect);
+      const goodRaw = sum(ms, (m) => m.good) + sum(done, (x) => x.qty) + tamir;
+      const good = goodRaw - sideBad;
+      const defect = sum(ms, (m) => m.defect) + sum(done, (x) => x.defect) + sideBad - tamir;
+      const fasonda = sum(sent, (x) => x.qty) - sum(done, (x) => x.qty) - sum(done, (x) => x.defect);
+      const free = !prev && !kesimPlan;
+      const input = prev ? prev.good : kesimPlan ? secTotal(kesimPlan) : sum(ms, (m) => m.good) + sum(ms, (m) => m.defect);
+      // colour level only when every record feeding and filling this stage names a colour
+      const colorKnown = (prev ? prev.colorKnown : true) && ms.every((m) => m.color) && done.every((x) => x.color) && side.every((x) => x.color || !Number(x.defect)) && !tamir;
+      const colors = new Map();
+      if (colorKnown) {
+        const inMap = prev ? prev.colorsOut : free ? new Map() : new Map([...byColor(kesimPlan)].map(([k, v]) => [k, { color: v.color, qty: v.qty }]));
+        for (const [k, v] of inMap) colors.set(k, { color: v.color, input: v.qty, good: 0, defect: 0 });
+        const add = (color, g, d) => { const k = norm(color); const c = colors.get(k) || { color, input: 0, good: 0, defect: 0 }; c.good += g; c.defect += d; if (free) c.input += g + d; colors.set(k, c); };
+        for (const m of ms) add(m.color, Number(m.good) || 0, Number(m.defect) || 0);
+        for (const x of done) add(x.color, Number(x.qty) || 0, Number(x.defect) || 0);
+        for (const x of side) if (Number(x.defect)) add(x.color, -(Number(x.defect) || 0), Number(x.defect) || 0);
+      }
+      const colorsOut = new Map([...colors].map(([k, c]) => [k, { color: c.color, qty: c.good }]));
+      const row = { ...st, input, good, goodRaw, defect, fasonda, tamir, fire, pendingDefect: Math.max(0, defect - fire), remaining: input - good - defect,
+        count: ms.length + done.length + sent.length, colorKnown, colors, colorsOut, free };
+      out.push(row); prev = row;
+    }
+    out.forEach((st, i) => {
+      const nx = out[i + 1];
+      const sentOut = sum(fz.filter((x) => x.dir === 'gonder' && x.from === st.key), (x) => x.qty);
+      const sideBack = sum(fz.filter((x) => x.dir === 'al' && x.from === st.key && !completes(x)), (x) => x.qty);
+      const nextInhouse = nx ? sum(moves.filter((m) => stageOf(m) === nx.key), (m) => (Number(m.good) || 0) + (Number(m.defect) || 0)) : 0;
+      st.home = st.goodRaw - nextInhouse - sentOut + sideBack;
+    });
+    const shipped = out[out.length - 1].good;
+    const orderTotal = kesimPlan ? secTotal(kesimPlan) : out[0].good + out[0].defect; // kesilen adet
+    const started = out.some((r) => r.count > 0);
+    let current = 'Yeni';
+    if (started) { const last = [...out].reverse().find((r) => r.count > 0); current = last.label; }
+    if (shipped > 0 && out.every((r) => r.remaining <= 0 && r.fasonda <= 0)) current = 'Tamamlandı';
+    return { stages: out, orderTotal, shipped, current, progress: orderTotal ? Math.min(1, shipped / orderTotal) : 0 };
+  }
+
+  /** Over-consumption per stage and per stage·colour: key → { amount, text }. */
+  function overages(p) {
+    const out = new Map();
+    for (const st of p.stages) {
+      const t = st.good + st.defect - st.input;
+      if (t > 0) out.set(st.key, { amount: t, text: `${st.label}: kayıtlı ${fmt(st.good + st.defect)}, gelen ${fmt(st.input)}` });
+      if (st.colorKnown) for (const [k, c] of st.colors) { const o = c.good + c.defect - c.input; if (o > 0) out.set(st.key + '|' + k, { amount: o, text: `${st.label} · ${c.color}: kayıtlı ${fmt(c.good + c.defect)}, gelen ${fmt(c.input)}` }); }
+      if (st.home < 0) out.set(st.key + '|elde', { amount: -st.home, text: `${st.label}: eldeki adet ${fmt(st.home)} olur (sonraki aşamaya veya fasona verilmiş)` });
+    }
+    return out;
+  }
+  /**
+   * Can movement m be cancelled? Its own stage only shrinks; the next stages lose input.
+   * Blocks when the reversal would leave a later stage (total or colour) using more than it received.
+   */
+  function cancelProblem(m, moves) {
+    if (m.reverses) return 'İptal kaydı iptal edilemez.';
+    if (moves.some((x) => x.reverses === m.id)) return 'Bu kayıt zaten iptal edilmiş.';
+    if (!(Number(m.good) > 0 || Number(m.defect) > 0)) return 'İptal edilecek adet yok.';
+    const before = overages(pipeline(m.foyId, moves));
+    const after = overages(pipeline(m.foyId, [...moves, { ...reversalOf(m), id: 'iptal-' + m.id }]));
+    const worse = [...after].filter(([k, v]) => v.amount > (before.get(k)?.amount || 0));
+    if (worse.length) return `İptal edilemez: sonraki aşama bu adetleri kullanmış (${worse.map(([, v]) => v.text).join('; ')}). Önce sonraki aşamanın kaydını iptal edin.`;
+    return null;
+  }
+  const reversalOf = (m) => ({ foyId: m.foyId, stage: m.stage, color: m.color || null, size: m.size || null, lot: m.lot || null, good: -(Number(m.good) || 0), defect: -(Number(m.defect) || 0), reverses: m.id });
+
+  /** Validate a new production movement before it is written; returns error text or null. */
+  function validateMove(id, stageKey, color, good, defect, movesOverride) {
+    if (!Number.isInteger(good) || !Number.isInteger(defect) || good < 0 || defect < 0) return 'Sağlam ve hatalı adet 0 veya pozitif tam sayı olmalı.';
+    if (good + defect === 0) return 'Sağlam veya hatalı adetten en az biri 0\'dan büyük olmalı.';
+    const p = pipeline(id, movesOverride); const st = p.stages.find((s) => s.key === stageKey);
+    if (!st) return 'Aşama seçin.';
+    if (st.free) return null; // föyde kesim tablosu yok: kesilen adet Kesimhane kaydından gelir
+    if (!st.input) return `${st.label} aşamasına henüz adet gelmedi; önce önceki aşamayı kaydedin.`;
+    if (st.good + st.defect + good + defect > st.input) return `${st.label}: bu aşamaya gelen ${fmt(st.input)} adet; kayıtlı ${fmt(st.good + st.defect)} ile bu kayıt toplamı ${fmt(st.good + st.defect + good + defect)} olur. Kalan en fazla ${fmt(st.remaining)}.`;
+    const i = p.stages.indexOf(st); const pv = i > 0 ? p.stages[i - 1] : null;
+    if (pv && good + defect > pv.home) return `${st.label}: elde ${fmt(Math.max(0, pv.home))} adet var${st.fasonda > 0 ? ` (${fmt(st.fasonda)} adet fasonda)` : ''}; ${fmt(good + defect)} kaydedilemez.`;
+    if (color && st.colorKnown) {
+      const c = st.colors.get(norm(color));
+      if (!c) return `${color} rengi bu föyde yok.`;
+      if (c.good + c.defect + good + defect > c.input) return `${st.label} · ${c.color}: gelen ${fmt(c.input)}, kalan ${fmt(c.input - c.good - c.defect)}.`;
+    }
+    return null;
+  }
+
+  // How long something may wait before it is flagged (days).
+  const WAIT = { fason: 5, idle: 3, malzeme: 7, kesim: 2 };
+  const CAT = { adet: 'Eksik veya kayıp adet', hatali: 'Hatalı ürün', malzeme: 'Malzeme', bekleyen: 'Bekleyen iş', termin: 'Termin', foy: 'Föy bilgisi' };
+  const daysSince = (iso) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : null; };
+  const latest = (xs) => xs.map((x) => x.at).filter(Boolean).sort().pop() || null;
+  /** Deterministic checks for one föy. level: error | warn | info; cat: CAT key; who: role that can fix it. */
+  function checksOf(id) {
+    const f = S.foyler.get(id) || {}; const out = [];
+    const add = (level, cat, who, text, extra) => out.push({ level, cat, who, text, ...(extra || {}) });
+    const { cut, sections } = orderSections(id);
+    if (!cut) add('warn', 'foy', 'Planlama', 'Föyde kesim tablosu yok: kesilen adet Kesimhane kayıtlarından hesaplanır; kesim için üst sınır kontrolü yapılamaz.');
+    for (const s of sections.filter((x) => x.kind === 'cut' || x.kind === 'other')) {
+      const total = secTotal(s);
+      if (typeof s.printedTotal === 'number' && s.printedTotal !== total) add('error', 'foy', 'Planlama', `"${s.title}": satırların toplamı ${fmt(total)}, kağıtta yazan ${fmt(s.printedTotal)}.`);
+      const seen = new Map();
+      for (const l of arr(s.lines)) { const k = norm(l.color) + '|' + norm(l.size); seen.set(k, (seen.get(k) || 0) + 1); }
+      for (const [k, n] of seen) if (n > 1) { const l = arr(s.lines).find((x) => norm(x.color) + '|' + norm(x.size) === k); add('warn', 'foy', 'Planlama', `"${s.title}": ${l.color}${l.size ? ' ' + l.size : ''} ${n} satırda geçiyor (ayrı lot/pastal olabilir).`); }
+    }
+    const ratios = arr(orderOf(id).sizes).filter((z) => typeof z.ratio === 'number' && z.ratio > 0);
+    const rt = ratios.reduce((a, z) => a + z.ratio, 0);
+    if (rt && cut) for (const l of arr(cut.lines)) if (!l.size && (Number(l.quantity) || 0) % rt) add('info', 'foy', 'Planlama', `${l.color} ${fmt(l.quantity)} adet beden oranına tam bölünmüyor; ${(Number(l.quantity) || 0) % rt} adet bedene dağıtılmalı.`);
+    const p = pipeline(id); const done = p.current === 'Tamamlandı';
+    if (!f.dueDate) add('warn', 'termin', 'Planlama', 'Termin tarihi girilmemiş.');
+    else if (!done) {
+      const d = daysUntil(f.dueDate); const left = Math.max(0, p.orderTotal - p.shipped);
+      if (d < 0) add('error', 'termin', 'Yönetim', `Termin ${-d} gün geçti (${fmtDate(f.dueDate)}); sevk edilen ${fmt(p.shipped)} / kesilen ${fmt(p.orderTotal)}.`);
+      else if (d <= 7) add('warn', 'termin', 'Yönetim', `Termine ${d} gün kaldı (${fmtDate(f.dueDate)}); ${fmt(left)} adet henüz sevk edilmedi.`);
+    }
+    for (const st of p.stages) {
+      if (st.good + st.defect > st.input) add('error', 'adet', st.who, `${st.label}: kayıtlı ${fmt(st.good + st.defect)} adet, bu aşamaya gelen ${fmt(st.input)} adetten fazla.`);
+      if (st.colorKnown) for (const c of st.colors.values()) if (c.good + c.defect > c.input) add('error', 'adet', st.who, `${st.label} · ${c.color}: kayıtlı ${fmt(c.good + c.defect)}, gelen ${fmt(c.input)}.`);
+      if (st.home < 0) add('error', 'adet', 'Sevkiyat', `${st.label}: kayıtlara göre elde ${fmt(st.home)} adet var; gönderilen veya işlenen adet fazla girilmiş olabilir.`);
+      if (st.pendingDefect > 0) add('warn', 'hatali', 'Yönetim', `${st.label}: ${fmt(st.pendingDefect)} hatalı için tamir / fire kararı bekleniyor.`, { stage: st.key });
+    }
+    // waiting work: nothing recorded for a while although pieces are at hand
+    const moves = movesOf(id); const fz = S.sevkler.filter((x) => x.foyId === id);
+    const onay = S.kesimOnay.get(id);
+    const kesimStarted = moves.some((m) => stageOf(m) === 'kesim');
+    if (!onay && !kesimStarted && !done) { const dd = daysSince(f.createdAt); if (dd != null && dd >= WAIT.kesim) add('warn', 'bekleyen', 'Planlama', `Föy ${dd} gündür kesime gönderilmedi.`); }
+    p.stages.forEach((st, i) => {
+      const pv = p.stages[i - 1];
+      const waiting = i === 0 ? ((onay || kesimStarted) && !st.free ? st.remaining - st.fasonda : 0) : pv.home;
+      if (waiting <= 0) return;
+      const recs = [...moves.filter((m) => [st.key, pv?.key].includes(stageOf(m))), ...fz.filter((x) => x.from === st.key || x.from === pv?.key || (x.process === st.fason && x.from === st.from))];
+      const last = latest(onay && i === 0 ? [...recs, onay] : recs); const dd = daysSince(last);
+      if (dd != null && dd >= WAIT.idle) add('warn', 'bekleyen', st.who, `${st.label}: ${dd} gündür kayıt yok; ${fmt(waiting)} adet bekliyor.`);
+    });
+    for (const r of fasonRows(id)) {
+      if (r.out > 0) {
+        const dd = daysSince(latest(fz.filter((x) => x.dir === 'gonder' && x.process === r.process && norm(x.firm) === norm(r.firm) && x.from === r.from && Number(x.qty) > 0)));
+        if (dd != null && dd >= WAIT.fason) add('warn', 'bekleyen', 'Sevkiyat', `${r.process} · ${r.firm}: ${fmt(r.out)} adet ${dd} gündür dışarıda.`);
+        else add('info', 'bekleyen', 'Sevkiyat', `${r.process} · ${r.firm}: ${fmt(r.out)} adet dışarıda (giden ${fmt(r.sent)}, gelen ${fmt(r.back + r.bad)}).`);
+      }
+      if (r.bad > 0) add('info', 'hatali', 'Yönetim', `${r.process} · ${r.firm}: ${fmt(r.bad)} adet hatalı döndü.`);
+    }
+    const oldK = moves.filter((m) => m.stage === 'kalite' && !m.reverses);
+    if (oldK.length) add('info', 'foy', 'Yönetim', `Eski "Kalite" aşamasında ${oldK.length} kayıt var (${fmt(sum(oldK, (m) => m.good))} adet); yeni düzende kalite her aşamanın hatalı adediyle izlenir, bu kayıtlar sayılmaz.`);
+    const dupes = [...S.foyler].filter(([oid, o]) => oid !== id && !o.archived && norm(o.partyNo) === norm(f.partyNo) && norm(o.modelCode) === norm(f.modelCode) && (f.partyNo || f.modelCode));
+    const marked = f.revisionOf || dupes.some(([, o]) => o.revisionOf === id);
+    if (dupes.length) add(marked ? 'info' : 'error', 'foy', 'Planlama', marked ? `Aynı parti ve model ile ${dupes.length} föy daha var (ayrı sipariş/revizyon olarak işaretli).` : `Aynı parti ve model ile ${dupes.length} föy daha var — mükerrer kayıt olabilir.`, { link: 'foy-' + dupes[0][0] });
+    for (const b of stockBalance(id)) if (b.kalan < 0) add('error', 'malzeme', 'Depo', `${b.material}: stok eksiye düşmüş (${fmt(b.kalan)} ${b.unit}); giriş kaydı eksik olabilir.`);
+    if (f.revisionNote) add('info', 'foy', 'Planlama', `Revizyon notu: ${maskNames(f.revisionNote)}`);
+    for (const o of materialOrders(id)) if (o.missing > 0) {
+      const dd = daysSince(o.since);
+      add('warn', 'malzeme', 'Depo', dd != null && dd >= WAIT.malzeme ? `${o.material}: ${dd} gündür bekleniyor — sipariş ${fmt(o.ordered)} ${o.unit}, gelen ${fmt(o.received)}, ${fmt(o.missing)} ${o.unit} eksik.`
+        : `${o.material}: sipariş ${fmt(o.ordered)} ${o.unit}, depoya gelen ${fmt(o.received)} — ${fmt(o.missing)} ${o.unit} eksik.`);
+    }
+    for (const n of arr(f.readingNotes)) add('info', 'foy', 'Planlama', maskNames(n));
+    return out;
+  }
+  /** Show a role instead of a person's name written on the paper ("Ahmet Bey" → "yetkili"). Data is not changed. */
+  const maskNames = (t) => String(t ?? '').replace(/(?<!\p{L})[A-ZÇĞİÖŞÜ][\p{L}]+\s+(?:BEY|Bey|bey|HANIM|Hanım|hanım|BAYAN|Bayan|BAY|Bay)[\p{L}'’]*(?!\p{L})/gu, 'yetkili');
+  const foyTitle = (f) => (f.partyNo ? `Parti ${f.partyNo}` : (f.modelCode || 'Föy'));
+  const activeFoys = () => [...S.foyler].filter(([, f]) => !f.archived);
+
+  // ================================================================ writes (each logs a history entry)
+  async function logHistory(foyId, action, summary, extra = {}) {
+    await S.db.collection('gecmis').doc(rid()).set({ foyId, action, summary, at: nowIso(), role: roleName(), uid: S.uid || null, ...extra });
+  }
+  // ---- föy lock (Paket 2): one production write per föy at a time, checked against a fresh read.
+  // acquire is cooperative (not a security boundary); every write path on this page goes through it.
+  const TAB = rid();
+  const LOCK_BUSY = 'Bu föyde başka bir kayıt işleniyor; birkaç saniye sonra tekrar deneyin.';
+  async function withFoyLock(foyId, fn) {
+    const ref = S.db.doc('kilitler/' + foyId);
+    const holder = (S.uid || 'anon') + ':' + TAB;
+    let lease = null;
+    if (typeof ref.acquire === 'function') {
+      lease = await ref.acquire({ holder, ttlMs: 8000 });
+      if (!lease || !lease.acquired) { const e = new Error(LOCK_BUSY); e.code = 'lock_busy'; throw e; }
+    }
+    try { return await fn(); }
+    finally { if (lease) ref.acquire({ holder, ttlMs: 1000 }).catch(() => {}); } // shorten own lease (no release verb)
+  }
+  /** Fresh server read of one föy's movements; the screen's copy may be seconds old. */
+  async function freshMoves(foyId) {
+    const snap = await S.db.collection('hareketler').where('foyId', '==', foyId).get();
+    const fresh = snap.docs.filter((x) => x.exists).map((x) => ({ id: x.id, ...(x.data() || {}) })).filter((m) => m.foyId === foyId);
+    S.hareketler = [...S.hareketler.filter((m) => m.foyId !== foyId), ...fresh];
+    return fresh;
+  }
+  const writeErr = (e) => e && e.code === 'lock_busy' ? LOCK_BUSY : (e && e.code === 'invalid_argument' ? 'Bu işlem için yetkiniz yok. Yönetimden uygun görevi isteyin.' : e && e.code === 'quota_exceeded' ? 'Kayıt alanı doldu; eski kayıtlar arşivlenmeli.' : 'Kaydedilemedi; bağlantıyı kontrol edip tekrar deneyin.');
+
+  // ================================================================ AI reading
+  const AI_PROMPT = `Bu fotoğraf bir tekstil fabrikasının sipariş veya kesim föyü. Kağıtta yazanı aktar. Kurallar:
+- Yalnızca kağıtta yazanı yaz. Toplam hesaplama, boş alanı doldurma, tahmin etme.
+- Boş hücre null. Okunamayan veya emin olmadığın her alanı "unreadable" listesine yaz (field: alan adı, note: kısa Türkçe açıklama). Bir satırdaki adetten emin değilsen o satırda uncertain=true.
+- Ayrı tabloları ayrı "sections" olarak ver: müşterinin istediği adetler kind="requested", kesim adetleri kind="cut". Aynı renk tabloda iki kez geçiyorsa iki ayrı satır bırak.
+- Binlik ayırıcı noktadır (1.496 = 1496). Tarihler YYYY-AA-GG.
+- Fotoğrafta bir giysi çizimi veya fotoğrafı varsa modelImageBox: çizimi çevreleyen kutu, görüntü genişliği/yüksekliğine oranla 0-1 arası {x,y,w,h}; yoksa null.
+Yalnızca şu biçimde tek bir JSON nesnesi döndür:
+{"customer":string|null,"partyNo":string|null,"modelCode":string|null,"modelName":string|null,"productType":string|null,"fabric":string|null,"composition":string|null,"labelBrand":string|null,"cuttingDate":"YYYY-MM-DD"|null,"dueDate":"YYYY-MM-DD"|null,"workshop":string|null,"notes":[string],"decorations":[string],"sizes":[{"size":string,"ratio":number|null}],"sections":[{"title":string,"kind":"requested"|"cut"|"other","printedTotal":integer|null,"lines":[{"color":string,"size":string|null,"quantity":integer,"uncertain":boolean}]}],"measurements":[{"name":string,"values":[{"size":string,"value":number}]}],"unreadable":[{"field":string,"note":string}],"modelImageBox":{"x":number,"y":number,"w":number,"h":number}|null}`;
+
+  /** Coerce the AI reply into a föy draft; anything not matching the shape is dropped or flagged, never invented. */
+  function draftFromAi(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Yanıt beklenen biçimde değil.');
+    const s = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : '');
+    const date = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+    const verify = arr(raw.unreadable).filter((u) => u && typeof u.field === 'string').slice(0, 40).map((u) => ({ text: `${FIELD_TR[String(u.field).split(/[.[]/)[0]] || u.field}: ${s(u.note) || 'okunamadı'}`, ok: false }));
+    const sections = arr(raw.sections).slice(0, 8).map((x, si) => ({
+      title: s(x?.title) || `Tablo ${si + 1}`, kind: ['requested', 'ordered', 'cut', 'other'].includes(x?.kind) ? x.kind : 'other',
+      printedTotal: Number.isInteger(x?.printedTotal) ? String(x.printedTotal) : '',
+      lines: arr(x?.lines).slice(0, 200).filter((l) => l && s(l.color)).map((l) => {
+        const q = Number.isInteger(l.quantity) && l.quantity >= 0 ? String(l.quantity) : '';
+        if (l.uncertain || q === '') verify.push({ text: `"${s(x?.title) || 'Tablo'}" · ${s(l.color)}${s(l.size) ? ' ' + s(l.size) : ''}: adet ${q || 'okunamadı'} — kağıtla karşılaştırın`, ok: false });
+        return { color: s(l.color), size: s(l.size), quantity: q, flag: !!l.uncertain || q === '' };
+      }),
+    })).filter((x) => x.lines.length);
+    const box = raw.modelImageBox && ['x', 'y', 'w', 'h'].every((k) => typeof raw.modelImageBox[k] === 'number' && raw.modelImageBox[k] >= 0 && raw.modelImageBox[k] <= 1) && raw.modelImageBox.w > .02 && raw.modelImageBox.h > .02 ? raw.modelImageBox : null;
+    const unreadableFields = new Set(arr(raw.unreadable).map((u) => String(u?.field || '').split(/[.[]/)[0]));
+    return {
+      head: {
+        customer: s(raw.customer), partyNo: s(raw.partyNo), modelCode: s(raw.modelCode), modelName: s(raw.modelName), productType: s(raw.productType),
+        fabric: s(raw.fabric), composition: s(raw.composition), labelBrand: s(raw.labelBrand), cuttingDate: date(raw.cuttingDate), dueDate: date(raw.dueDate), workshop: s(raw.workshop),
+      },
+      flags: unreadableFields,
+      notes: arr(raw.notes).map(s).filter(Boolean).join('\n'), decorations: arr(raw.decorations).map(s).filter(Boolean).join(', '),
+      sizes: arr(raw.sizes).filter((z) => s(z?.size)).slice(0, 20).map((z) => ({ size: s(z.size), ratio: typeof z.ratio === 'number' && z.ratio >= 0 ? String(z.ratio) : '' })),
+      sections: sections.length ? sections : [{ title: 'Kesim adetleri', kind: 'cut', printedTotal: '', lines: [{ color: '', size: '', quantity: '', flag: false }] }],
+      measurements: arr(raw.measurements).filter((m) => s(m?.name)).slice(0, 30).map((m) => ({ name: s(m.name), values: arr(m.values).filter((v) => s(v?.size) && typeof v.value === 'number').map((v) => ({ size: s(v.size), value: v.value })) })),
+      verify, box, source: 'ai',
+    };
+  }
+  const blankDraft = () => ({ head: { customer: '', partyNo: '', modelCode: '', modelName: '', productType: '', fabric: '', composition: '', labelBrand: '', cuttingDate: '', dueDate: '', workshop: '' },
+    flags: new Set(), notes: '', decorations: '', sizes: [], sections: [{ title: 'Kesim adetleri', kind: 'cut', printedTotal: '', lines: [{ color: '', size: '', quantity: '', flag: false }] }],
+    measurements: [], verify: [], box: null, source: 'manual' });
+
+  async function cropBlob(file, box) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const sx = Math.max(0, Math.floor(box.x * img.naturalWidth)), sy = Math.max(0, Math.floor(box.y * img.naturalHeight));
+      const sw = Math.min(img.naturalWidth - sx, Math.ceil(box.w * img.naturalWidth)), sh = Math.min(img.naturalHeight - sy, Math.ceil(box.h * img.naturalHeight));
+      if (sw < 8 || sh < 8) return null;
+      const scale = Math.min(3, 900 / Math.max(sw, sh));
+      const cv = document.createElement('canvas'); cv.width = Math.round(sw * scale) + 24; cv.height = Math.round(sh * scale) + 24;
+      const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, sx, sy, sw, sh, 12, 12, sw * scale, sh * scale);
+      return await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.9));
+    } catch { return null; } finally { URL.revokeObjectURL(url); }
+  }
+
+  // ================================================================ rendering infrastructure
+  function preserve(fn) {
+    // keep focus and caret across re-renders (inputs carry stable ids)
+    const a = document.activeElement; const id = a && a.id; let sel = null;
+    try { if (id && 'selectionStart' in a) sel = [a.selectionStart, a.selectionEnd]; } catch { /* not a text input */ }
+    fn();
+    if (id) { const b = document.getElementById(id); if (b && b !== document.activeElement) { b.focus({ preventScroll: true }); try { if (sel) b.setSelectionRange(sel[0], sel[1]); } catch { /* ignore */ } } }
+  }
+  const draftInput = (id, attrs = {}, initial = '') => {
+    const v = id in S.drafts ? S.drafts[id] : initial;
+    const { tag, onupdate, ...rest } = attrs;
+    return el(tag || 'input', { id, ...rest, value: v, oninput: (e) => { S.drafts[id] = e.target.value; onupdate?.(e.target.value); } });
+  };
+  const field = (label, control, flag) => el('label', { class: 'field' + (flag ? ' flag' : ''), for: control.id }, el('span', {}, label), control);
+  const msgLine = (key) => { const m = S.msg[key]; return el('div', { class: 'status-line ' + (m?.bad ? 'bad' : m ? 'ok' : ''), role: 'status' }, m?.text || ''); };
+  const setMsg = (key, text, bad = false) => { S.msg[key] = text ? { text, bad } : null; render(); };
+  const issueList = (items, withFoy) => el('ul', { class: 'issues' }, items.map((i) => el('li', { class: i.level },
+    withFoy ? [el('a', { href: '#foy-' + i.foyId }, i.foyTitle), ' · '] : null, i.text, i.link ? [' ', el('a', { href: '#' + i.link }, 'Göster')] : null)));
+  const pillFor = (cur) => el('span', { class: 'pill ' + (cur === 'Tamamlandı' ? 'done' : cur === 'Yeni' ? '' : 'go') }, cur);
+
+  function renderTabs(route) {
+    document.getElementById('tabs').hidden = ownScreen(S.role) || picking();
+    const errs = activeFoys().reduce((a, [id]) => a + checksOf(id).filter((c) => c.level !== 'info').length, 0);
+    document.getElementById('tabs').replaceChildren(...VIEWS.filter(([k]) => k !== 'roller' || S.canEdit).map(([k, label]) => el('a', { href: '#' + k, 'aria-current': route === k || (k === 'foyler' && route === 'foy') || (k === 'panel' && route === 'uyarilar') ? 'page' : null },
+      label, k === 'panel' && errs ? el('span', { class: 'n bad' }, errs) : null)));
+    const btn = document.getElementById('role-btn');
+    if (!btn.dataset.ready) {
+      btn.dataset.ready = '1'; btn.addEventListener('click', () => { if (S.canEdit) { S.pickRole = true; render(); } });
+      document.getElementById('brand').addEventListener('click', () => { if (S.uid && S.canEdit) { S.pickRole = true; render(); } else go('panel'); });
+    }
+    btn.hidden = !S.uid || !canWrite() || picking();
+    btn.disabled = !S.canEdit; btn.title = S.canEdit ? '' : 'Rolünüzü Yönetim atar';
+    btn.replaceChildren(svg(ICON.user), S.role ? roleLabel(S.role) : 'Rol seçin');
+    btn.setAttribute('aria-label', S.role ? `Rol: ${roleLabel(S.role)}${S.canEdit ? ' — değiştir' : ''}` : 'Rol seçin');
+  }
+  const picking = () => !!(S.db && S.uid && canWrite() && !S.error && (S.pickRole || (S.roleLoaded && !S.role)));
+  function viewNoRole() {
+    const want = S.myRequest?.istenen || '';
+    return el('div', { style: 'display:grid;gap:14px' },
+      el('div', { class: 'panel' }, el('h1', {}, 'Rolünüz henüz atanmadı'),
+        el('p', {}, want ? `Talebiniz: ${roleLabel(want)}. Yönetim onaylayınca ekranınız kendiliğinden açılır.` : 'Göreviniz hangisi? Seçin; Yönetim onaylayınca ekranınız açılır.')),
+      el('div', { class: 'tiles', role: 'group', 'aria-label': 'İstenen görev' }, ROLES.filter((r) => r !== 'Yönetim').map((r) => el('button', { type: 'button', class: 'tile', 'aria-pressed': String(want === r), onclick: () => requestRole(r) },
+        svg(ICON[r], 'ic'), el('b', {}, roleLabel(r)), el('span', {}, ROLE_INFO[r])))),
+      msgLine('req'));
+  }
+  async function requestRole(r) {
+    try { await S.db.collection('rolTalepleri').doc(S.uid).set({ at: nowIso(), istenen: r }); S.myRequest = { istenen: r }; setMsg('req', `Talebiniz iletildi: ${roleLabel(r)}.`); }
+    catch (e) { setMsg('req', writeErr(e), true); }
+  }
+  /** Yönetim (editors): approve or set roles. No names are shown: people appear as "Kişi N" with the role they asked for. */
+  function viewRoles() {
+    if (!S.canEdit) return el('div', { class: 'panel empty' }, el('h1', {}, 'Roller'), el('p', {}, 'Rolleri yalnız Yönetim atar.'));
+    const roleOf = (x) => { const r = S.roller.get(x)?.role; const rr = LEGACY_ROLE[r] || r; return ROLES.includes(rr) ? rr : ''; };
+    const first = (x) => S.talepler.get(x)?.at || S.roller.get(x)?.at || '';
+    const ids = [...new Set([...S.talepler.keys(), ...S.roller.keys()])].sort((a, b) => String(first(a)).localeCompare(String(first(b))));
+    const label = (x) => (x === S.uid ? 'Siz' : `Kişi ${ids.filter((y) => y !== S.uid).indexOf(x) + 1}`);
+    const rows = ids.map((x) => ({ id: x, role: roleOf(x), want: S.talepler.get(x)?.istenen || '', asked: S.talepler.get(x)?.at || null }));
+    const waiting = rows.filter((r) => !r.role); const done = rows.filter((r) => r.role);
+    const sel = (r) => el('select', { id: 'rl-' + r.id, 'aria-label': `${label(r.id)} görevi`, onchange: (e) => assignRole(r.id, e.target.value) }, el('option', { value: '' }, 'Seçin'),
+      ROLES.map((x) => el('option', { value: x, selected: x === r.role }, roleLabel(x))));
+    return el('div', { style: 'display:grid;gap:16px' }, el('h1', {}, 'Roller'),
+      el('div', { class: 'notice' }, 'Bu sayfada hiçbir kişi adı gösterilmez. Sayfayı ilk açan kişi istediği görevi seçer; burada onaylarsınız. Kimin hangi sırada istek gönderdiğini saatinden takip edin.'),
+      el('section', { class: 'panel' }, el('h2', {}, `Onay bekleyen (${waiting.length})`),
+        waiting.length ? el('div', { class: 'scroll' }, el('table', { 'aria-label': 'Onay bekleyen' }, el('thead', {}, el('tr', {}, el('th', {}, 'Kişi'), el('th', {}, 'İstediği görev'), el('th', {}, 'Saat'), el('th'), el('th', {}, 'Başka görev'))),
+          el('tbody', {}, waiting.map((r) => el('tr', {}, el('td', {}, label(r.id)), el('td', {}, r.want ? roleLabel(r.want) : el('span', { class: 'muted' }, 'seçmedi')), el('td', { class: 'num' }, r.asked ? fmtTime(r.asked) : '—'),
+            el('td', {}, r.want ? el('button', { class: 'btn', id: 'ok-' + r.id, style: 'min-height:36px', onclick: () => assignRole(r.id, r.want) }, 'Onayla') : null), el('td', {}, sel(r)))))))
+          : el('p', { class: 'muted small' }, 'Bekleyen istek yok.')),
+      el('section', { class: 'panel' }, el('h2', {}, `Görevi olanlar (${done.length})`),
+        done.length ? el('div', { class: 'scroll' }, el('table', { 'aria-label': 'Roller' }, el('thead', {}, el('tr', {}, el('th', {}, 'Kişi'), el('th', {}, 'Görev'), el('th', {}, 'Değiştir'))),
+          el('tbody', {}, done.map((r) => el('tr', {}, el('td', {}, label(r.id)), el('td', {}, roleLabel(r.role)), el('td', {}, sel(r)))))))
+          : el('p', { class: 'muted small' }, 'Henüz kimseye görev atanmadı.')),
+      msgLine('roles'));
+  }
+  async function assignRole(uid, r) {
+    if (!S.canEdit || !ROLES.includes(r)) return;
+    try { await S.db.collection('roller').doc(uid).set({ role: r, at: nowIso(), by: S.uid || null }); if (uid === S.uid) S.role = r; setMsg('roles', `Görev atandı: ${roleLabel(r)}.`); }
+    catch (e) { setMsg('roles', writeErr(e), true); }
+  }
+  async function chooseRole(r) {
+    if (!S.db || !S.uid) return;
+    if (r === S.role) { S.pickRole = false; S.msg.role = null; go('panel'); return; } // own tile = continue
+    try { await S.db.collection('roller').doc(S.uid).set({ role: r, at: nowIso() }); S.role = r; S.pickRole = false; S.msg.role = null; go('panel'); }
+    catch (e) { setMsg('role', writeErr(e), true); }
+  }
+  function viewRolePicker() {
+    return el('div', { class: 'welcome' },
+      el('h1', { class: 'sr' }, 'Görev seçimi'),
+      el('div', { class: 'tiles', role: 'group', 'aria-label': 'Görev seçimi' }, ROLES.map((r) => el('button', { type: 'button', class: 'tile', 'aria-pressed': String(S.role === r), onclick: () => chooseRole(r) },
+        svg(ICON[r], 'ic'), el('b', {}, roleLabel(r)), svg(ICON.go, 'go'), el('span', {}, ROLE_INFO[r])))),
+      kpiStrip(),
+      S.msg.role ? msgLine('role') : null);
+  }
+
+  function viewLogin() {
+    const go = async () => {
+      setMsg('login', 'Giriş penceresi açılıyor…');
+      try { await S.rt.signIn(); location.reload(); }
+      catch (e) { setMsg('login', e && e.code === 'auth/popup-closed-by-user' ? 'Giriş penceresi kapatıldı. Tekrar deneyin.' : e && e.code === 'auth/unauthorized-domain' ? 'Bu adres Firebase\'de yetkili değil (Authentication › Ayarlar › Yetkili alan adları).' : 'Giriş yapılamadı. Tekrar deneyin.', true); }
+    };
+    return el('div', { class: 'panel', style: 'max-width:440px;margin:40px auto;display:grid;gap:14px;text-align:center' },
+      el('h1', {}, 'Giriş'),
+      el('p', { class: 'muted' }, 'Google hesabınızla giriş yapın. İlk girişte görevinizi seçersiniz, Yönetim onaylar.'),
+      el('button', { class: 'btn', id: 'login', onclick: go }, 'Google ile giriş yap'),
+      msgLine('login'));
+  }
+  function render() {
+    const h = location.hash.replace(/^#/, '');
+    const m = /^foy-([A-Za-z0-9_.~:@+-]+)$/.exec(h);
+    const route = m ? 'foy' : (ROUTES.includes(h) ? h : 'panel');
+    preserve(() => {
+      renderTabs(route);
+      if (S.needLogin || !S.dataStarted) { const tb = document.getElementById('tabs'); if (tb) tb.hidden = true; }
+      const banner = null;
+      const ro = S.db && !canWrite() ? el('div', { class: 'notice' }, 'Bu hesapla yalnızca görüntüleyebilirsiniz.') : null;
+      let body;
+      if (S.needLogin) body = viewLogin();
+      else if (S.error) body = el('div', { class: 'panel empty' }, el('h2', {}, 'Kayıtlara ulaşılamıyor'), el('p', {}, S.error));
+      else if (picking()) body = S.canEdit ? viewRolePicker() : viewNoRole();
+      else if (S.role === 'Dikimhane') { const [k, t] = subTabs('sub-dikim', [['dikim', 'Dikim'], ['utupaket', 'Ütü-Paket']]); body = el('div', { style: 'display:grid;gap:14px' }, t, viewStation(k)); }
+      else if (STATION_OF[S.role]) body = viewStation(STATION_OF[S.role]);
+      else if (S.role === 'Depo') { const [k, t] = subTabs('sub-depo', [['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'depo' ? viewStation('depo') : viewDepo()); }
+      else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
+      else if (S.role === 'Planlama') body = route === 'yeni' ? el('div', { style: 'display:grid;gap:12px' }, el('a', { href: '#panel', class: 'small' }, '← Planlama'), viewNew()) : route === 'foy' ? viewFoy(m[1]) : viewPlanlama();
+      else if (route === 'foy') body = viewFoy(m[1]);
+      else body = { panel: viewMisses, foyler: viewList, yeni: viewNew, uretim: viewUretim, uyarilar: viewMisses, roller: viewRoles }[route]();
+      view.classList.toggle('home', picking());
+      view.replaceChildren(...[banner, ro, body].filter(Boolean));
+      const bar = document.querySelector('.bar'); if (bar) document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
+    });
+  }
+  const loading = () => !Object.values(S.loaded).every(Boolean);
+  const waitBox = () => el('div', { class: 'panel empty' }, el('p', {}, S.slow ? 'Kayıtlara henüz ulaşılamadı. Sayfa açık kalırsa bağlantı gelince kendiliğinden yüklenir.' : 'Kayıtlar yükleniyor…'));
+
+  // ================================================================ 1. Yönetim: Gözden kaçanlar
+  function allMisses() {
+    const all = activeFoys().flatMap(([id, f]) => checksOf(id).map((c) => ({ ...c, foyId: id, foyTitle: `${foyTitle(f)}${f.modelCode && f.partyNo ? ' · ' + f.modelCode : ''}` })));
+    if (!loading()) for (const oid of S.siparisler.keys()) if (!S.foyler.has(oid)) all.unshift({ level: 'error', cat: 'foy', who: 'Planlama', text: `Tamamlanmamış kayıt: "${oid}" için adet verisi var ama föy kaydı yok (kayıt yarıda kesilmiş olabilir). Föyü yeniden oluşturun.`, foyId: oid, foyTitle: 'Kayıt' });
+    const order = { error: 0, warn: 1, info: 2 };
+    return all.sort((x, y) => order[x.level] - order[y.level]);
+  }
+  function kpiStrip() {
+    const act = activeFoys();
+    const inProd = act.filter(([id]) => !['Yeni', 'Tamamlandı'].includes(pipeline(id).current)).length;
+    const soon = act.filter(([id, f]) => f.dueDate && daysUntil(f.dueDate) <= 7 && pipeline(id).current !== 'Tamamlandı').length;
+    const crit = act.filter(([id]) => checksOf(id).some((c) => c.level === 'error')).length;
+    return el('div', { class: 'kpi-strip', 'aria-label': 'Özet' },
+      el('div', {}, svg(ICON.foy), el('span', {}, 'Aktif föy'), el('b', {}, fmt(act.length))),
+      el('div', {}, svg(ICON.Kesimhane), el('span', {}, 'Üretimde'), el('b', {}, fmt(inProd))),
+      el('div', {}, svg(ICON.clock), el('span', {}, 'Termin'), el('b', { style: soon ? 'color:var(--warn)' : null }, fmt(soon))),
+      el('div', {}, svg(ICON.warn), el('span', { style: crit ? 'color:var(--stamp)' : null }, 'Kritik'), el('b', { style: crit ? 'color:var(--stamp)' : null }, fmt(crit))));
+  }
+  const LEVEL_TR = { error: 'Hata', warn: 'Uyarı', info: 'Bilgi' };
+  function viewMisses() {
+    if (loading() && !S.foyler.size) return waitBox();
+    const all = allMisses();
+    const cat = CAT[S.missCat] ? S.missCat : '';
+    const shown = all.filter((c) => (!cat || c.cat === cat) && (S.missInfo || c.level !== 'info'));
+    const cnt = (k) => all.filter((c) => c.cat === k && c.level !== 'info').length;
+    const chip = (k, label, n) => el('button', { type: 'button', class: 'chip' + (cat === k ? ' on' : ''), 'aria-pressed': String(cat === k), onclick: () => { S.missCat = k; render(); } }, label, n ? el('span', { class: 'n' }, ` ${n}`) : null);
+    const groups = Object.keys(CAT).filter((k) => shown.some((c) => c.cat === k));
+    return el('div', { style: 'display:grid;gap:16px' },
+      el('div', { class: 'row between' }, el('h1', {}, 'Gözden kaçanlar'), S.canEdit ? el('a', { class: 'btn', href: '#yeni' }, '+ Yeni föy') : null),
+      kpiStrip(),
+      el('div', { class: 'chips', role: 'group', 'aria-label': 'Tür' }, chip('', 'Tümü', all.filter((c) => c.level !== 'info').length), Object.keys(CAT).map((k) => chip(k, CAT[k], cnt(k))),
+        el('label', { class: 'chip', style: 'display:inline-flex;gap:6px;align-items:center' }, el('input', { type: 'checkbox', id: 'miss-info', checked: !!S.missInfo, onchange: (e) => { S.missInfo = e.target.checked; render(); } }), 'Bilgileri de göster')),
+      groups.length ? groups.map((k) => { const items = shown.filter((c) => c.cat === k);
+        return el('section', { class: 'panel', 'aria-label': CAT[k] }, el('h2', {}, `${CAT[k]} (${items.length})`),
+          el('ul', { class: 'issues' }, items.map((i) => el('li', { class: i.level }, el('span', { class: 'pill ' + (i.level === 'error' ? 'err' : i.level === 'warn' ? 'go' : '') }, LEVEL_TR[i.level]), ' ',
+            S.foyler.has(i.foyId) ? el('a', { href: '#foy-' + i.foyId }, i.foyTitle) : el('b', {}, i.foyTitle), ' · ', i.text,
+            i.who ? el('span', { class: 'small muted' }, ` · Kim: ${roleLabel(i.who)}`) : null)))); })
+        : el('div', { class: 'panel empty' }, el('p', { class: 'ok' }, cat ? `${CAT[cat]} türünde açık konu yok.` : 'Gözden kaçan bir şey yok.')),
+      reportsBlock(location.hash === '#uyarilar'));
+  }
+  function reportsBlock(open) {
+    const act = activeFoys(); const rep = act.map(([id, f]) => ({ id, f, p: pipeline(id) }));
+    const tot = STAGES.map((s, i) => ({ ...s, good: rep.reduce((a, r) => a + r.p.stages[i].good, 0), defect: rep.reduce((a, r) => a + r.p.stages[i].defect, 0) }));
+    const board = ['Yeni', ...STAGES.map((s) => s.label), 'Tamamlandı'].map((c) => [c, rep.filter((r) => r.p.current === c).length]);
+    return el('details', { class: 'panel', open: open || null }, el('summary', {}, el('b', {}, 'Raporlar, son işlemler ve yedek')),
+      el('div', { style: 'display:grid;gap:14px;margin-top:12px' },
+        el('h3', {}, 'Föyler hangi aşamada'),
+        el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, board.map(([c]) => el('th', { class: 'n' }, c)))), el('tbody', {}, el('tr', {}, board.map(([, n]) => el('td', { class: 'n' }, fmt(n))))))),
+        el('h3', {}, 'Aşama bazında toplamlar'),
+        el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Aşama'), el('th', { class: 'n' }, 'Sağlam'), el('th', { class: 'n' }, 'Hatalı'), el('th', { class: 'n' }, 'Hata oranı'))),
+          el('tbody', {}, tot.map((s) => el('tr', {}, el('td', {}, s.label), el('td', { class: 'n' }, fmt(s.good)), el('td', { class: 'n' }, fmt(s.defect)),
+            el('td', { class: 'n' }, s.good + s.defect ? '%' + (Math.round((s.defect / (s.good + s.defect)) * 1000) / 10).toLocaleString('tr-TR') : '—')))))),
+        el('h3', {}, 'Föy bazında ilerleme'),
+        el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Föy'), el('th', {}, 'Durum'), el('th', { class: 'n' }, 'Kesilen'), STAGES.map((s) => el('th', { class: 'n' }, s.label)), el('th', {}, 'Termin'))),
+          el('tbody', {}, rep.map(({ id, f, p }) => el('tr', {}, el('td', {}, el('a', { href: '#foy-' + id }, foyTitle(f))), el('td', {}, p.current), el('td', { class: 'n' }, fmt(p.orderTotal)),
+            p.stages.map((s) => el('td', { class: 'n' }, fmt(s.good))), el('td', {}, fmtDate(f.dueDate) || '—')))))),
+        el('h3', {}, 'Son işlemler'), historyList(S.gecmis.slice(0, 10), true),
+        backupBlock()));
+  }
+  /** Yönetim: download everything as JSON (full backup) or a per-föy summary as CSV (opens in Excel). */
+  function backupBlock() {
+    if (!canCancel()) return null;
+    return el('div', { style: 'display:grid;gap:8px' }, el('h3', {}, 'Yedek'),
+      S.downloads ? el('div', { class: 'row' }, el('button', { class: 'btn ghost', id: 'bk-json', onclick: () => saveBackup('json') }, 'Tam yedek (JSON)'), el('button', { class: 'btn ghost', id: 'bk-csv', onclick: () => saveBackup('csv') }, 'Föy özeti (Excel / CSV)'))
+        : el('p', { class: 'muted small' }, 'Bu görünümde dosya indirme kullanılamıyor; sayfayı tarayıcıda açın.'),
+      el('p', { class: 'muted small' }, 'Tam yedek bütün kayıtları içerir (kişi adı yok). Haftada bir indirip saklamanızı öneririm.'), msgLine('backup'));
+  }
+  async function saveBackup(kind) {
+    const day = todayIso();
+    let filename, data;
+    if (kind === 'json') {
+      const rows = (m) => [...m].map(([id, d]) => ({ id, ...d }));
+      let kayitlar;
+      try { setMsg('backup', 'Yedek hazırlanıyor…'); kayitlar = await S.db.dumpAll(['foyler', 'siparisler', 'hareketler', 'stok', 'malzemeSiparisleri', 'sevkler', 'hatalar', 'kesimOnay', 'gecmis']); }
+      catch (e) { setMsg('backup', 'Yedek alınamadı: sunucuya ulaşılamıyor. İnternet bağlantısını kontrol edin.', true); return; }
+      data = JSON.stringify({ sayfa: 'Erdem Tekstil Üretim Paneli', alindi: nowIso(), kayitlar }, null, 1);
+      filename = `erdem-uretim-yedek-${day}.json`;
+    } else {
+      const q = (v) => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+      const head = ['Föy', 'Model', 'Müşteri', 'Durum', 'Kesilen', ...STAGES.map((s) => s.label + ' sağlam'), 'Toplam hatalı', 'Fasonda', 'Termin', 'Açık uyarı'];
+      const lines = [...S.foyler].map(([id, f]) => { const p = pipeline(id); return [f.partyNo || id, f.modelCode, f.customer, f.archived ? 'Arşiv' : p.current, p.orderTotal, ...p.stages.map((s) => s.good),
+        sum(p.stages, (s) => s.defect), sum(p.stages, (s) => s.fasonda), fmtDate(f.dueDate) || '', checksOf(id).filter((c) => c.level !== 'info').length]; });
+      data = '\ufeff' + [head, ...lines].map((r) => r.map(q).join(';')).join('\r\n');
+      filename = `erdem-uretim-ozet-${day}.csv`;
+    }
+    try { await S.downloads.save({ filename, data }); setMsg('backup', 'Dosya indirildi.'); }
+    catch (e) { setMsg('backup', e?.code === 'declined' ? 'İndirme iptal edildi.' : e?.code === 'rate_limited' ? 'Biraz bekleyip tekrar deneyin.' : 'Bu görünümde dosya indirilemedi; sayfayı tarayıcıda açın.', e?.code !== 'declined'); }
+  }
+  function historyList(items, withFoy) {
+    if (!items.length) return el('p', { class: 'muted' }, 'Henüz işlem yok.');
+    return el('ul', { class: 'hist' }, items.map((g) => el('li', {}, el('time', {}, fmtTime(g.at)),
+      el('span', {}, el('b', {}, g.role || 'Rol yok'), ' · ', g.summary, withFoy && S.foyler.get(g.foyId) ? [' · ', el('a', { href: '#foy-' + g.foyId }, foyTitle(S.foyler.get(g.foyId)))] : null))));
+  }
+
+  // ================================================================ 2. Föy list
+  function viewList() {
+    const all = [...S.foyler].sort((a, b) => String(b[1].createdAt || '').localeCompare(String(a[1].createdAt || '')));
+    const q = norm(S.q);
+    const shown = all.filter(([id, f]) => {
+      const cur = pipeline(id).current;
+      if (S.filter === 'Aktif' && (f.archived || cur === 'Tamamlandı')) return false;
+      if (S.filter === 'Arşiv' && !f.archived) return false;
+      if (!['Aktif', 'Hepsi', 'Arşiv'].includes(S.filter) && cur !== S.filter) return false;
+      return !q || norm([f.partyNo, f.customer, f.modelCode, f.modelName].join(' ')).includes(q);
+    });
+    const filters = ['Aktif', 'Yeni', ...STAGES.map((s) => s.label), 'Tamamlandı', 'Hepsi', 'Arşiv'];
+    return el('div', { style: 'display:grid;gap:12px' },
+      el('div', { class: 'row between' }, el('h1', {}, 'Föyler'), S.canEdit ? el('a', { class: 'btn', href: '#yeni' }, '+ Yeni föy') : null),
+      el('div', { class: 'row' },
+        el('input', { id: 'q', type: 'search', class: 'field', style: 'flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:0 12px', placeholder: 'Parti, müşteri veya model ara', 'aria-label': 'Föy ara', value: S.q, oninput: (e) => { S.q = e.target.value; render(); } }),
+        el('label', { class: 'role', for: 'flt' }, el('span', { class: 'sr' }, 'Süz'), el('select', { id: 'flt', onchange: (e) => { S.filter = e.target.value; render(); } }, filters.map((x) => el('option', { value: x, selected: S.filter === x }, x))))),
+      loading() && !all.length ? waitBox()
+        : !all.length ? el('div', { class: 'panel empty' }, el('h2', {}, 'Henüz föy yok'), el('p', {}, S.canEdit ? 'İlk föyü "Yeni föy" ekranından fotoğrafla ekleyin.' : 'Föyler eklendiğinde burada görünür.'))
+        : !shown.length ? el('div', { class: 'panel empty' }, el('p', {}, 'Bu süzgece uyan föy yok.'))
+        : el('div', { class: 'list' }, shown.map(([id, f]) => {
+          const p = pipeline(id); const ch = checksOf(id); const errs = ch.filter((c) => c.level === 'error').length;
+          const img = imgUrl(f.modelImageUrl);
+          return el('a', { class: 'card', href: '#foy-' + id },
+            img ? el('img', { class: 'thumb', src: img, alt: '' }) : el('span', { class: 'thumb ph', 'aria-hidden': 'true' }, 'FÖY'),
+            el('div', { style: 'min-width:0' }, el('span', { class: 't' }, foyTitle(f)), ' ', el('span', { class: 'muted' }, [f.modelCode, f.modelName].filter(Boolean).join(' · '))),
+            el('div', { class: 'num', style: 'text-align:right;font-weight:600' }, fmt(p.shipped), el('span', { class: 'muted' }, ' / ' + fmt(p.orderTotal))),
+            el('div', { class: 'meta' }, pillFor(f.archived ? 'Arşiv' : p.current), f.customer ? el('span', {}, f.customer) : null,
+              el('span', {}, 'Termin: ', fmtDate(f.dueDate) || 'yok'), errs ? el('span', { class: 'pill err' }, `${errs} hata`) : null),
+            el('div', { class: 'bar-prog', title: 'Sevk edilen / kesilen' }, el('i', { style: `width:${Math.round(p.progress * 100)}%` })));
+        })));
+  }
+
+  // ================================================================ 3. Föy detail (Paket 2: layout from "Föy Tasarımı 2.0")
+  /** Colour × size grid of one quantity section; sizeless lines are spread by the paper's size ratio in whole sets. */
+  function gridOf(s, sizes) {
+    const ratios = arr(sizes).filter((z) => typeof z.ratio === 'number' && z.ratio > 0); const rt = ratios.reduce((a, z) => a + z.ratio, 0);
+    const rows = new Map();
+    for (const l of arr(s?.lines)) {
+      const k = norm(l.color); const r = rows.get(k) || { color: l.color, cells: {}, rest: 0, src: 0 }; const q = Number(l.quantity) || 0; r.src += q;
+      if (l.size) r.cells[l.size] = (r.cells[l.size] || 0) + q;
+      else if (rt) { const sets = Math.floor(q / rt); for (const z of ratios) r.cells[z.size] = (r.cells[z.size] || 0) + sets * z.ratio; r.rest += q - sets * rt; }
+      else r.rest += q;
+      rows.set(k, r);
+    }
+    const cols = [...new Set([...arr(sizes).map((z) => z.size), ...[...rows.values()].flatMap((r) => Object.keys(r.cells))])];
+    return { rows, cols, rt, ratios, rest: [...rows.values()].some((r) => r.rest) };
+  }
+  function quantityTable(s, sizes) {
+    const { rows, cols, rt, ratios, rest } = gridOf(s, sizes);
+    const sum = secTotal(s); const ok = typeof s.printedTotal !== 'number' || s.printedTotal === sum;
+    return el('section', { class: 'panel' + (s.kind === 'cut' ? ' is-cut' : '') },
+      el('div', { class: 'row between' }, el('h3', {}, norm(s.title) === norm(KIND[s.kind]) ? s.title : `${KIND[s.kind] || 'Adet'} · ${s.title}`),
+        el('span', { class: ok ? 'ok small' : 'bad small' }, typeof s.printedTotal === 'number' ? (ok ? `✓ kağıttaki toplam ${fmt(s.printedTotal)} ile tutuyor` : `✕ kağıtta ${fmt(s.printedTotal)} yazıyor`) : 'kağıtta toplam yok')),
+      el('div', { class: 'scroll' }, el('table', { class: 'qt' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), cols.map((c) => el('th', { class: 'n' }, c)), rest ? el('th', { class: 'n' }, rt ? 'Dağıtılmadı' : 'Bedensiz') : null, el('th', { class: 'n' }, 'Toplam'))),
+        el('tbody', {}, [...rows.values()].map((r) => el('tr', {}, el('td', {}, r.color), cols.map((c) => el('td', { class: 'n' }, r.cells[c] ? fmt(r.cells[c]) : '—')), rest ? el('td', { class: 'n' + (r.rest && rt ? ' wrn' : '') }, r.rest ? fmt(r.rest) : '—') : null, el('td', { class: 'n' }, fmt(r.src))))),
+        el('tfoot', {}, el('tr', {}, el('td', {}, 'Toplam'), cols.map((c) => el('td', { class: 'n' }, fmt([...rows.values()].reduce((a, r) => a + (r.cells[c] || 0), 0)))), rest ? el('td', { class: 'n' }, fmt([...rows.values()].reduce((a, r) => a + r.rest, 0))) : null, el('td', { class: 'n' }, fmt(sum)))))),
+      rt && arr(s.lines).some((l) => !l.size) ? el('p', { class: 'muted small' }, `Beden kırılımı kağıttaki orana göre (${ratios.map((z) => `${z.size} ${z.ratio}`).join(' : ')}) tam setlerle hesaplandı.`) : null);
+  }
+  // ---- fabric / material stock per föy (computed from stok movements; no stored balance)
+  const STOCK_SIGN = { 'Giriş': 1, 'Çıkış': -1, 'İade': -1, 'Fire': -1 };
+  const STOCK_LABEL = { 'Giriş': 'Giriş (depoya gelen)', 'Çıkış': 'Çıkış (kesime verilen)', 'İade': 'İade (tedarikçiye)', 'Fire': 'Fire' };
+  const r3 = (n) => Math.round(n * 1000) / 1000;
+  /** Balance per material + unit (units are never added together). */
+  function stockBalance(foyId, rowsOverride) {
+    const out = new Map();
+    for (const x of rowsOverride || S.stok.filter((r) => r.foyId === foyId)) {
+      const q = Number(x.qty); if (!Number.isFinite(q) || !STOCK_SIGN[x.type]) continue;
+      const k = norm(x.material) + '|' + x.unit;
+      const b = out.get(k) || { material: x.material, unit: x.unit, 'Giriş': 0, 'Çıkış': 0, 'İade': 0, 'Fire': 0, kalan: 0 };
+      b[x.type] = r3(b[x.type] + q); b.kalan = r3(b.kalan + STOCK_SIGN[x.type] * q);
+      out.set(k, b);
+    }
+    return [...out.values()];
+  }
+  /** Material orders of a föy against Depo receipts (Giriş) of the same material and unit. */
+  function materialOrders(foyId) {
+    const bal = stockBalance(foyId); const out = new Map();
+    for (const o of S.malzSip.filter((x) => x.foyId === foyId)) {
+      const k = norm(o.material) + '|' + o.unit;
+      const r = out.get(k) || { group: o.group, material: o.material, unit: o.unit, ordered: 0, firms: [], since: null };
+      r.ordered = r3(r.ordered + (Number(o.qty) || 0));
+      const live = Number(o.qty) > 0 && !S.malzSip.some((x) => x.reverses === o.id);
+      if (live && o.firm && !r.firms.some((x) => norm(x) === norm(o.firm))) r.firms.push(o.firm);
+      if (live && (!r.since || String(o.at) < r.since)) r.since = o.at;
+      out.set(k, r);
+    }
+    return [...out.values()].filter((r) => r.ordered > 0).map((r) => { const b = bal.find((x) => norm(x.material) === norm(r.material) && x.unit === r.unit); const got = b ? b['Giriş'] : 0; return { ...r, received: got, missing: r3(Math.max(0, r.ordered - got)) }; });
+  }
+  const isFabric = (b, f) => (f.fabric && norm(b.material) === norm(f.fabric)) || norm(b.material).includes('kumas');
+  /** Compact balance for the Depo screen: in, out (kesime + iade + fire), left; unit in the material column. */
+  function balanceShort(rows) {
+    return el('div', { class: 'scroll' }, el('table', { class: 'qt' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Çıkan'), el('th', { class: 'n' }, 'Kalan'))),
+      el('tbody', {}, rows.map((b) => el('tr', {}, el('td', { style: 'white-space:normal' }, `${b.material} (${b.unit})`), el('td', { class: 'n' }, fmt(b['Giriş'])),
+        el('td', { class: 'n' }, fmt(r3(b['Çıkış'] + b['İade'] + b['Fire']))), el('td', { class: 'n' + (b.kalan < 0 ? ' bad' : '') }, el('b', {}, fmt(b.kalan))))))));
+  }
+  function balanceTable(rows) {
+    return el('div', { class: 'scroll' }, el('table', { class: 'qt' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Kesime verilen'), el('th', { class: 'n' }, 'İade'), el('th', { class: 'n' }, 'Fire'), el('th', { class: 'n' }, 'Kalan'))),
+      el('tbody', {}, rows.map((b) => el('tr', {}, el('td', { style: 'white-space:normal;min-width:120px' }, b.material),
+        ...['Giriş', 'Çıkış', 'İade', 'Fire'].map((t) => el('td', { class: 'n' }, b[t] ? `${fmt(b[t])} ${b.unit}` : '—')),
+        el('td', { class: 'n' + (b.kalan < 0 ? ' bad' : '') }, el('b', {}, `${fmt(b.kalan)} ${b.unit}`)))))));
+  }
+  const stageState = (s) => (!s.count ? 'Bekliyor' : s.remaining < 0 ? 'Aşım' : s.input > 0 && s.remaining === 0 ? 'Tamamlandı' : 'Devam ediyor');
+
+  function viewFoy(id) {
+    const f = S.foyler.get(id);
+    const back = el('a', { href: '#foyler', class: 'small' }, S.role === 'Planlama' ? '← Planlama' : '← Föyler');
+    if (!f) return el('div', { style: 'display:grid;gap:12px' }, back, loading() ? waitBox() : el('div', { class: 'panel empty' }, el('p', {}, 'Bu föy bulunamadı.')));
+    const p = pipeline(id); const { sections, sizes } = orderOf(id); const ch = checksOf(id);
+    const used = sections.filter((s) => s.kind === 'cut' || s.kind === 'other');
+    const ignored = sections.filter((s) => s.kind === 'requested' || s.kind === 'ordered');
+    const jump = (anchor) => () => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const count = (lv) => ch.filter((c) => c.level === lv).length;
+    const chips = el('div', { class: 'chips', role: 'group', 'aria-label': 'Uyarı özeti' },
+      ch.length ? [['error', 'hata'], ['warn', 'uyarı'], ['info', 'bilgi']].filter(([lv]) => count(lv)).map(([lv, t]) => el('button', { class: 'chip ' + lv, onclick: jump('kontroller') }, `${count(lv)} ${t}`))
+        : el('span', { class: 'chip ok' }, '✓ Toplamlar ve aşamalar tutarlı'),
+      el('button', { class: 'chip', onclick: jump('kumas') }, 'Kumaş stoku'),
+      el('button', { class: 'chip', onclick: jump('asamalar') }, 'Aşamalar'),
+      el('button', { class: 'chip', onclick: jump('islemler') }, 'Hareketler'));
+
+    const dueLate = f.dueDate && daysUntil(f.dueDate) < 0 && p.current !== 'Tamamlandı';
+    const info = [['Müşteri', f.customer], ['Parti no', f.partyNo], ['Kesim tarihi', fmtDate(f.cuttingDate)],
+      ['Termin', f.dueDate ? fmtDate(f.dueDate) + (dueLate ? ' · geçti' : '') : 'Girilmemiş', !f.dueDate ? 'wrn' : dueLate ? 'bad' : ''],
+      ['Kumaş', f.fabric], ['Kompozisyon', f.composition], ['Etiket', f.labelBrand], ['Atölye', f.workshop]];
+    const mImg = imgUrl(f.modelImageUrl), sImg = imgUrl(f.sheetImageUrl);
+    const head = el('section', { class: 'panel foy-head' },
+      el('div', { class: 'fh-main' },
+        el('div', { class: 'fh-ids' },
+          el('div', {}, el('div', { class: 'label' }, 'Föy no'), el('h1', { class: 'fh-no' }, foyTitle(f))),
+          el('div', {}, el('div', { class: 'label' }, 'Model kodu'), el('div', { class: 'fh-no fh-model' }, f.modelCode || '—'))),
+        el('div', { class: 'row' }, pillFor(f.archived ? 'Arşiv' : p.current), f.productType ? el('span', { class: 'pill' }, f.productType) : null, f.schema !== 2 ? el('span', { class: 'pill' }, 'v1 kaydı') : null),
+        f.archived ? el('p', { class: 'small wrn' }, 'Arşivdeki föyün üretim kayıtları ekrana yüklenmez. Görmek için föyü arşivden çıkarın; tam yedekte hepsi vardır.') : null,
+        f.modelName ? el('p', { class: 'fh-name' }, f.modelName) : null,
+        el('dl', { class: 'fh-grid' }, info.map(([k, v, cls]) => el('div', {}, el('dt', { class: 'label' }, k), el('dd', { class: cls || (v ? '' : 'muted') }, v || '—'))))),
+      el('figure', { class: 'fh-img' },
+        mImg || sImg ? el('a', { href: '#', class: 'fh-frame', onclick: (e) => { e.preventDefault(); openImg(mImg || sImg); } }, el('img', { src: mImg || sImg, alt: mImg ? 'Model çizimi' : 'Föyün fotoğrafı' })) : el('div', { class: 'fh-frame muted small' }, 'Model görseli yok'),
+        sImg ? el('figcaption', { class: 'small' }, el('a', { href: '#', id: 'sheet-img', onclick: (e) => { e.preventDefault(); openImg(sImg); } }, 'Föyün orijinal fotoğrafı')) : null));
+
+    const stages = el('section', { class: 'panel', id: 'asamalar' },
+      el('div', { class: 'row between' }, el('h2', {}, 'Üretim aşamaları'), canWrite() && !f.archived ? el('a', { class: 'btn', href: '#uretim', onclick: () => { S.drafts['u-foy'] = id; } }, 'Üretim kaydı ekle') : null),
+      el('div', { class: 'scroll' }, el('table', { class: 'qt' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Aşama'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Sağlam'), el('th', { class: 'n' }, 'Hatalı'), el('th', { class: 'n' }, 'Fasonda'), el('th', { class: 'n' }, 'Kalan'), el('th', { class: 'n' }, 'Tamamlanma'), el('th', {}, 'Durum'))),
+        el('tbody', {}, p.stages.map((s) => { const pct = s.input ? Math.round(((s.good + s.defect) / s.input) * 100) : 0; const state = stageState(s);
+          return el('tr', { class: s.label === p.current ? 'cur' : null }, el('td', {}, s.label), el('td', { class: 'n' }, fmt(s.input)), el('td', { class: 'n' }, fmt(s.good)),
+            el('td', { class: 'n' + (s.defect ? ' wrn' : '') }, fmt(s.defect)), el('td', { class: 'n' + (s.fasonda > 0 ? ' wrn' : '') }, s.fason ? fmt(s.fasonda) : '—'), el('td', { class: 'n' + (s.remaining < 0 ? ' bad' : '') }, fmt(s.remaining)),
+            el('td', { class: 'n' }, el('span', { class: 'pct' }, el('i', { style: `width:${Math.min(100, pct)}%` })), '%' + pct),
+            el('td', {}, el('span', { class: 'pill ' + (state === 'Tamamlandı' ? 'done' : state === 'Aşım' ? 'err' : state === 'Devam ediyor' ? 'go' : '') }, state))); })))),
+      el('p', { class: 'muted small' }, `Gelen: kesimde föydeki kesim adedi (tablo yoksa Kesimhane kaydı), sonraki aşamalarda bir önceki aşamanın sağlam çıkışı. Sağlam: içeride yapılan + fasondan dönen + tamir edilen. Tamamlanma = (sağlam + hatalı) ÷ gelen. Kesilen ${fmt(p.orderTotal)} · sevk edilen ${fmt(p.shipped)}.`));
+
+    const fab = stockBalance(id).filter((b) => isFabric(b, f));
+    const toStock = () => { S.foyTab = 'stok'; S.drafts['s-mat'] = S.drafts['s-mat'] ?? (f.fabric || 'Kumaş'); render(); document.getElementById('islemler')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const fabric = el('section', { class: 'panel', id: 'kumas' },
+      el('div', { class: 'row between' }, el('h2', {}, 'Kumaş stoku'), canWrite() ? el('button', { class: 'btn ghost', onclick: toStock }, 'Kumaş hareketi ekle') : null),
+      fab.length ? balanceTable(fab) : el('p', { class: 'muted' }, `Bu föy için kumaş girişi yok${f.fabric ? ` (föydeki kumaş: ${f.fabric})` : ''}.`),
+      el('p', { class: 'muted small' }, 'Kalan = gelen − kesime verilen − iade − fire. Farklı birimler (kg, m, top) ayrı satırda tutulur. Diğer malzemeler ve siparişler Malzeme sekmesinde.'));
+    const checks = el('section', { class: 'panel', id: 'kontroller' }, el('h2', {}, 'Kontroller'), ch.length ? issueList(ch, false) : el('p', { class: 'ok' }, 'Toplamlar ve aşamalar tutarlı.'));
+
+    const meas = arr(f.measurements).length ? el('section', { class: 'panel' }, el('h2', {}, 'Ölçü tablosu (cm)'), el('div', { class: 'scroll' }, (() => {
+      const cols = [...new Set(arr(f.measurements).flatMap((m) => arr(m.values).map((v) => v.size)))];
+      return el('table', { class: 'qt' }, el('thead', {}, el('tr', {}, el('th', {}, 'Ölçü'), cols.map((c) => el('th', { class: 'n' }, c)))),
+        el('tbody', {}, arr(f.measurements).map((m) => el('tr', {}, el('td', {}, m.name), cols.map((c) => { const v = arr(m.values).find((x) => x.size === c); return el('td', { class: 'n' }, v ? String(v.value).replace('.', ',') : '—'); })))));
+    })())) : null;
+    const tech = el('section', { class: 'panel' }, el('h2', {}, 'Teknik detaylar'),
+      el('dl', { class: 'fh-grid one' }, [['Baskı / aksesuar', arr(f.decorations).join(', ')], ['Kumaş', f.fabric], ['Kompozisyon', f.composition], ['Etiket', f.labelBrand]]
+        .map(([k, v]) => el('div', {}, el('dt', { class: 'label' }, k), el('dd', { class: v ? '' : 'muted' }, v || '—')))),
+      arr(f.notes).length ? [el('h3', {}, 'Üretim notları'), el('ol', { style: 'margin:0;padding-left:20px' }, arr(f.notes).map((n) => el('li', {}, maskNames(n))))] : null);
+
+    return el('div', { style: 'display:grid;gap:16px' }, back, head, chips,
+      ...used.map((s) => quantityTable(s, sizes)),
+      fabric, stages, defectPanel(id, p), checks, el('div', { class: 'grid' }, meas, tech),
+      ignored.length ? el('details', { class: 'panel' }, el('summary', { class: 'small' }, `Föyde yazan istenen adet (${fmt(ignored.reduce((a, s) => a + secTotal(s), 0))}) — hesaplara katılmaz`), ...ignored.map((s) => quantityTable(s, sizes))) : null,
+      foyTabs(id, f));
+  }
+
+  // ---- reason-required cancel for stock, material orders and fason records (never deleted: a minus record is added)
+  const canCancel = () => canWrite() && (S.canEdit || S.role === 'Yönetim');
+  const REC = {
+    stok: { col: 'stok', title: 'Stok hareketi', rows: (id) => S.stok.filter((x) => x.foyId === id), set: (id, rows) => { S.stok = [...S.stok.filter((x) => x.foyId !== id), ...rows]; },
+      what: (x) => `${x.type}: ${fmt(Math.abs(Number(x.qty)))} ${x.unit} ${x.material}`,
+      rev: (x) => ({ foyId: x.foyId, type: x.type, material: x.material, unit: x.unit, qty: -(Number(x.qty) || 0) }),
+      problem: (x, rows) => { const b = stockBalance(x.foyId, [...rows, REC.stok.rev(x)]).find((y) => norm(y.material) === norm(x.material) && y.unit === x.unit);
+        return b && b.kalan < 0 ? `İptal edilemez: ${x.material} stoğu ${fmt(b.kalan)} ${x.unit} olur (bu girişten sonra çıkış yapılmış). Önce çıkış kaydını iptal edin.` : null; } },
+    malzeme: { col: 'malzemeSiparisleri', title: 'Malzeme siparişi', rows: (id) => S.malzSip.filter((x) => x.foyId === id), set: (id, rows) => { S.malzSip = [...S.malzSip.filter((x) => x.foyId !== id), ...rows]; },
+      what: (x) => `${x.group}: ${fmt(Math.abs(Number(x.qty)))} ${x.unit} ${x.material} · ${x.firm || 'firma yok'}`,
+      rev: (x) => ({ foyId: x.foyId, group: x.group, material: x.material, firm: x.firm || null, unit: x.unit, qty: -(Number(x.qty) || 0) }), problem: () => null },
+    fason: { col: 'sevkler', title: 'Fason kaydı', rows: (id) => S.sevkler.filter((x) => x.foyId === id), set: (id, rows) => { S.sevkler = [...S.sevkler.filter((x) => x.foyId !== id), ...rows]; },
+      what: (x) => `${x.process} · ${x.firm}: ${x.dir === 'gonder' ? `${fmt(Math.abs(Number(x.qty)))} gönderildi` : `${fmt(Math.abs(Number(x.qty)))} sağlam${Number(x.defect) ? `, ${fmt(Math.abs(Number(x.defect)))} hatalı` : ''} teslim alındı`}`,
+      rev: (x) => ({ foyId: x.foyId, dir: x.dir, process: x.process, firm: x.firm, from: x.from, color: x.color || null, qty: -(Number(x.qty) || 0), defect: -(Number(x.defect) || 0) }),
+      problem: (x, rows) => {
+        const after = [...rows, { ...REC.fason.rev(x), id: 'iptal-' + x.id }];
+        const neg = fasonRows(x.foyId, after).find((r) => r.out < 0);
+        if (neg) return `İptal edilemez: ${neg.process} · ${neg.firm} için teslim alınan, gönderilenden fazla olur. Önce teslim alma kaydını iptal edin.`;
+        const before = overages(pipeline(x.foyId, null, rows)); const aft = overages(pipeline(x.foyId, null, after));
+        const worse = [...aft].filter(([k, v]) => v.amount > (before.get(k)?.amount || 0));
+        return worse.length ? `İptal edilemez: bu adetler sonraki işte kullanılmış (${worse.map(([, v]) => v.text).join('; ')}).` : null;
+      } },
+  };
+  REC.hata = { col: 'hatalar', title: 'Hatalı ürün kararı', rows: (id) => S.hatalar.filter((x) => x.foyId === id), set: (id, rows) => { S.hatalar = [...S.hatalar.filter((x) => x.foyId !== id), ...rows]; },
+    what: (x) => `${stageLabel(x.stage)}: ${fmt(Math.abs(Number(x.qty)))} adet ${x.decision === 'tamir' ? 'tamir edildi' : 'fire'}`,
+    rev: (x) => ({ foyId: x.foyId, stage: x.stage, decision: x.decision, qty: -(Number(x.qty) || 0) }),
+    problem: (x, rows) => {
+      const after = [...rows, { ...REC.hata.rev(x), id: 'iptal-' + x.id }];
+      const before = overages(pipeline(x.foyId, null, null, rows)); const aft = overages(pipeline(x.foyId, null, null, after));
+      const worse = [...aft].filter(([k, v]) => v.amount > (before.get(k)?.amount || 0));
+      return worse.length ? `İptal edilemez: tamir edilen adetler sonraki aşamada kullanılmış (${worse.map(([, v]) => v.text).join('; ')}).` : null;
+    } };
+  /** Defects waiting for a decision per stage; Yönetim records repaired (back to good) or scrap. */
+  function defectPanel(id, p) {
+    const rows = p.stages.filter((s) => s.defect > 0 || s.tamir || s.fire);
+    if (!rows.length) return null;
+    const open = rows.filter((s) => s.pendingDefect > 0);
+    const stage = open.some((s) => s.key === S.drafts['h-stage']) ? S.drafts['h-stage'] : open[0]?.key;
+    const dec = S.drafts['h-dec'] === 'fire' ? 'fire' : 'tamir';
+    return el('section', { class: 'panel', id: 'hatali' }, el('h2', {}, 'Hatalı ürün'),
+      el('div', { class: 'scroll' }, el('table', { class: 'qt' }, el('thead', {}, el('tr', {}, el('th', {}, 'Aşama'), el('th', { class: 'n' }, 'Hatalı'), el('th', { class: 'n' }, 'Tamir edildi'), el('th', { class: 'n' }, 'Fire'), el('th', { class: 'n' }, 'Karar bekleyen'))),
+        el('tbody', {}, rows.map((s) => el('tr', {}, el('td', {}, s.label), el('td', { class: 'n' }, fmt(s.defect + s.tamir)), el('td', { class: 'n' }, fmt(s.tamir)), el('td', { class: 'n' }, fmt(s.fire)),
+          el('td', { class: 'n' + (s.pendingDefect ? ' wrn' : ' ok') }, s.pendingDefect ? fmt(s.pendingDefect) : '✓')))))),
+      el('p', { class: 'muted small' }, 'Tamir edilen adet o aşamanın sağlam adedine geri eklenir; fire kesin kayıptır.'),
+      open.length && canCancel() ? el('div', { class: 'st-form' },
+        field('Aşama', el('select', { id: 'h-stage', onchange: (e) => { S.drafts['h-stage'] = e.target.value; render(); } }, open.map((s) => el('option', { value: s.key, selected: s.key === stage }, `${s.label} (${fmt(s.pendingDefect)})`)))),
+        field('Karar', el('select', { id: 'h-dec', onchange: (e) => { S.drafts['h-dec'] = e.target.value; render(); } }, [['tamir', 'Tamir edildi'], ['fire', 'Fire']].map(([v, t]) => el('option', { value: v, selected: v === dec }, t)))),
+        field('Adet', draftInput('h-qty', { inputmode: 'numeric', placeholder: '0' })),
+        el('button', { class: 'btn', id: 'h-save', disabled: S.saving, onclick: () => saveDecision(id, stage, dec) }, 'Kaydet')) : null,
+      msgLine('hata'),
+      REC.hata.rows(id).length ? [el('h3', {}, 'Kararlar'), recTable('hata', id, [['Aşama', (x) => stageLabel(x.stage)], ['Karar', (x) => (x.decision === 'tamir' ? 'Tamir edildi' : 'Fire')], ['Adet', (x) => fmt(x.qty), 'n']])] : null);
+  }
+  async function saveDecision(foyId, stage, decision) {
+    const pq = parseQty(S.drafts['h-qty']); if (pq.error) return setMsg('hata', `Adet ${pq.error}.`, true);
+    if (!(pq.value > 0)) return setMsg('hata', "Adet 0'dan büyük olmalı.", true);
+    const check = (hz) => { const st = pipeline(foyId, null, null, hz).stages.find((x) => x.key === stage); return !st || pq.value > st.pendingDefect ? `${stageLabel(stage)}: karar bekleyen ${fmt(st ? st.pendingDefect : 0)} adet var.` : null; };
+    const pre = check(); if (pre) return setMsg('hata', pre, true);
+    if (S.saving) return; S.saving = true; render();
+    try {
+      await withFoyLock(foyId, async () => {
+        const snap = await S.db.collection('hatalar').where('foyId', '==', foyId).get();
+        const fresh = snap.docs.filter((d) => d.exists).map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((d) => d.foyId === foyId);
+        REC.hata.set(foyId, fresh);
+        const again = check(fresh); if (again) { const e = new Error(again); e.code = 'stale'; throw e; }
+        await S.db.collection('hatalar').doc(rid()).set({ foyId, stage, decision, qty: pq.value, at: nowIso(), role: roleName(), uid: S.uid || null });
+        await logHistory(foyId, 'hata.karar', `${stageLabel(stage)}: ${fmt(pq.value)} hatalı ${decision === 'tamir' ? 'tamir edildi, sağlama eklendi' : 'fire olarak kapatıldı'}`);
+      });
+      delete S.drafts['h-qty']; S.saving = false; setMsg('hata', 'Karar kaydedildi.');
+    } catch (e) { S.saving = false; setMsg('hata', e?.code === 'stale' ? e.message : writeErr(e), true); }
+  }
+  function recProblem(kind, x, rows) {
+    if (x.reverses) return 'İptal kaydı iptal edilemez.';
+    if (rows.some((r) => r.reverses === x.id)) return 'Bu kayıt zaten iptal edilmiş.';
+    return REC[kind].problem(x, rows);
+  }
+  /** List of one record kind with cancel buttons (Yönetim) and the reason form under the chosen record. */
+  function recTable(kind, id, cols) {
+    const rows = REC[kind].rows(id).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    if (!rows.length) return el('p', { class: 'muted small' }, 'Kayıt yok.');
+    const cancelled = (x) => rows.some((r) => r.reverses === x.id);
+    const target = typeof S.cancelFor === 'string' && S.cancelFor.startsWith(kind + ':') ? rows.find((x) => kind + ':' + x.id === S.cancelFor) : null;
+    const table = el('div', { class: 'scroll' }, el('table', { 'aria-label': REC[kind].title },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Zaman'), cols.map(([h, , c]) => el('th', { class: c || null }, h)), el('th', {}, 'Rol'), el('th', {}, 'Durum'), canCancel() ? el('th') : null)),
+      el('tbody', {}, rows.map((x) => el('tr', { class: x.reverses || cancelled(x) ? 'void' : null }, el('td', { class: 'num' }, fmtTime(x.at)),
+        cols.map(([, fn, c]) => el('td', { class: c || null, style: c ? null : 'white-space:normal' }, fn(x))), el('td', {}, x.role || '—'),
+        el('td', { style: 'white-space:normal;min-width:120px' }, x.reverses ? `İptal kaydı${x.reason ? ' · gerekçe: ' + x.reason : ''}` : cancelled(x) ? el('span', { class: 'pill err' }, 'iptal edildi') : ''),
+        canCancel() ? el('td', {}, !x.reverses && !cancelled(x) ? el('button', { class: 'btn ghost', id: `x-${kind}-${x.id}`, style: 'min-height:32px;padding:0 10px', 'aria-label': `${REC[kind].what(x)} kaydını iptal et`,
+          onclick: () => { S.cancelFor = kind + ':' + x.id; S.msg['cancel-' + kind] = null; render(); } }, 'İptal et') : null) : null)))));
+    let form = null;
+    if (target && canCancel()) {
+      const prob = recProblem(kind, target, REC[kind].rows(id));
+      const reason = String(S.drafts['c-reason'] || '').trim();
+      form = el('div', { class: 'cancel-box', role: 'group', 'aria-label': 'Kayıt iptali' }, el('h3', {}, `${REC[kind].title} iptali`),
+        el('p', { class: 'small' }, `${REC[kind].what(target)} · ${fmtTime(target.at)}. Kayıt silinmez; eksi miktarlı bir iptal kaydı eklenir.`),
+        prob ? el('div', { class: 'status-line bad', role: 'alert' }, prob) : null,
+        field('İptal gerekçesi (zorunlu)', draftInput('c-reason', { tag: 'textarea', rows: '2', maxlength: '300', placeholder: 'örn. miktar yanlış yazıldı', onupdate: () => render() })),
+        el('div', { class: 'row' }, el('button', { class: 'btn danger', id: 'c-ok', disabled: !!prob || reason.length < 5 || S.saving, onclick: () => cancelRecord(kind, target) }, S.saving ? 'İşleniyor…' : 'İptali onayla'),
+          el('button', { class: 'btn ghost', onclick: () => { S.cancelFor = null; delete S.drafts['c-reason']; render(); } }, 'Vazgeç')),
+        reason.length < 5 ? el('p', { class: 'small muted' }, 'Gerekçe en az 5 karakter olmalı.') : null);
+    }
+    return el('div', { style: 'display:grid;gap:10px' }, table, form, msgLine('cancel-' + kind));
+  }
+  async function cancelRecord(kind, x) {
+    const mk = 'cancel-' + kind; const R = REC[kind];
+    if (!canCancel()) return setMsg(mk, 'Kayıt iptali yalnız Yönetim tarafından yapılır.', true);
+    const reason = String(S.drafts['c-reason'] || '').trim().slice(0, 300);
+    if (reason.length < 5) return setMsg(mk, 'İptal gerekçesi yazın (en az 5 karakter).', true);
+    if (S.saving) return; S.saving = true; render();
+    const stale = (t) => { const e = new Error(t); e.code = 'stale'; return e; };
+    try {
+      await withFoyLock(x.foyId, async () => {
+        const snap = await S.db.collection(R.col).where('foyId', '==', x.foyId).get();
+        const fresh = snap.docs.filter((d) => d.exists).map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((d) => d.foyId === x.foyId);
+        R.set(x.foyId, fresh);
+        if (kind === 'fason') await freshMoves(x.foyId);
+        const cur = fresh.find((d) => d.id === x.id); if (!cur) throw stale('Kayıt bulunamadı; sayfayı yenileyip tekrar deneyin.');
+        const prob = recProblem(kind, cur, fresh); if (prob) throw stale(prob);
+        await S.db.collection(R.col).doc('iptal-' + x.id).set({ ...R.rev(cur), reverses: x.id, reason, at: nowIso(), role: roleName(), uid: S.uid || null });
+        await logHistory(x.foyId, kind + '.iptal', `${R.title} iptal edildi: ${R.what(cur)} · gerekçe: ${reason}`, { reverses: x.id, reason });
+      });
+      S.cancelFor = null; delete S.drafts['c-reason']; S.saving = false; setMsg(mk, 'İptal kaydı oluşturuldu.');
+    } catch (e) { S.saving = false; setMsg(mk, e?.code === 'stale' ? e.message : writeErr(e), true); }
+  }
+
+  /** Operational sections under the sheet: Hareketler / Fason / Malzeme / Geçmiş / Düzenle (admin). */
+  function foyTabs(id, f) {
+    const moves = movesOf(id).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const stokRows = S.stok.filter((x) => x.foyId === id).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const hist = S.gecmis.filter((g) => g.foyId === id);
+    const tabs = [['hareketler', 'Hareketler', moves.length], ['fason', 'Fason', REC.fason.rows(id).length], ['stok', 'Malzeme', stokRows.length + REC.malzeme.rows(id).length], ['gecmis', 'Geçmiş', hist.length], S.canEdit ? ['duzenle', 'Düzenle'] : null].filter(Boolean);
+    const cur = tabs.some(([k]) => k === S.foyTab) ? S.foyTab : 'hareketler';
+    const bar = el('div', { class: 'ftabs', role: 'tablist', 'aria-label': 'Föy işlemleri' }, tabs.map(([k, label, n]) => el('button', { role: 'tab', id: 'tab-' + k, 'aria-selected': String(k === cur), 'aria-controls': 'tp-' + k,
+      onclick: () => { S.foyTab = k; render(); } }, label, n != null ? el('span', { class: 'n' }, n) : null)));
+    let body;
+    if (cur === 'hareketler') body = movesPanel(id, f, moves);
+    else if (cur === 'fason') body = recTable('fason', id, [['İşlem', (x) => x.process], ['Firma', (x) => x.firm], ['Yön', (x) => (x.dir === 'gonder' ? 'Gönderildi' : 'Teslim alındı')], ['Kaynak', (x) => FASON_FROM[x.from] || '—'],
+      ['Adet', (x) => fmt(x.qty), 'n'], ['Hatalı', (x) => fmt(Number(x.defect) || 0), 'n'], ['İrsaliye', (x) => x.irsaliye || '—']]);
+    else if (cur === 'stok') body = el('div', { style: 'display:grid;gap:14px' }, stockPanel(id, f, stokRows),
+      el('h3', {}, 'Malzeme siparişleri'), recTable('malzeme', id, [['Grup', (x) => x.group], ['Malzeme', (x) => x.material], ['Firma', (x) => x.firm || '—'], ['Miktar', (x) => `${fmt(x.qty)} ${x.unit}`, 'n']]));
+    else if (cur === 'gecmis') body = el('div', { style: 'display:grid;gap:12px' }, historyList(hist.slice(0, 50), false),
+      canWrite() ? el('div', { style: 'display:grid;gap:8px' }, field('Ekip notu ekle', draftInput('n-text', { tag: 'textarea', rows: '2', placeholder: 'örn. kumaş eksik geldi, kesim yarın' })),
+        el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => addNote(id) }, 'Notu kaydet'), msgLine('note'))) : null);
+    else body = el('div', { style: 'display:grid;gap:12px' },
+      el('div', { class: 'form' }, field('Termin', draftInput('a-due', { type: 'date' }, f.dueDate || ''))),
+      el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => saveDue(id) }, 'Termini kaydet'),
+        el('button', { class: 'btn danger', onclick: () => toggleArchive(id) }, f.archived ? 'Arşivden çıkar' : 'Arşivle'), msgLine('admin')),
+      el('p', { class: 'muted small' }, 'Föyler silinmez; arşivlenen föy listede "Arşiv" süzgecinde kalır.'));
+    return el('section', { class: 'panel', id: 'islemler' }, bar, el('div', { role: 'tabpanel', id: 'tp-' + cur, 'aria-labelledby': 'tab-' + cur }, body));
+  }
+
+  function movesPanel(id, f, moves) {
+    const unspecified = el('span', { class: 'muted small' }, 'belirtilmemiş');
+    const cancelled = (m) => moves.some((x) => x.reverses === m.id);
+    const target = S.cancelFor ? moves.find((m) => m.id === S.cancelFor) : null;
+    const table = moves.length ? el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Zaman'), el('th', {}, 'Aşama'), el('th', {}, 'Renk'), el('th', {}, 'Beden'), el('th', {}, 'Lot'),
+      el('th', { class: 'n' }, 'Sağlam'), el('th', { class: 'n' }, 'Hatalı'), el('th', {}, 'Rol'), el('th', {}, 'Not'), canCancel() ? el('th') : null)),
+      el('tbody', {}, moves.map((m) => el('tr', { class: m.reverses || cancelled(m) ? 'void' : null }, el('td', { class: 'num' }, fmtTime(m.at)), el('td', {}, stageLabel(m.stage) || m.stage), el('td', {}, m.color || '—'),
+        el('td', {}, m.size || unspecified.cloneNode(true)), el('td', {}, m.lot || unspecified.cloneNode(true)),
+        el('td', { class: 'n' }, fmt(m.good)), el('td', { class: 'n' }, fmt(m.defect)), el('td', {}, m.role || '—'),
+        el('td', { style: 'white-space:normal;min-width:140px' }, m.reverses ? `İptal kaydı${m.reason ? ' · gerekçe: ' + m.reason : ''}` : [m.note || '', cancelled(m) ? el('span', { class: 'pill err', style: 'margin-left:6px' }, 'iptal edildi') : null]),
+        canCancel() ? el('td', {}, !m.reverses && !cancelled(m) && (Number(m.good) > 0 || Number(m.defect) > 0)
+          ? el('button', { class: 'btn ghost', style: 'min-height:32px;padding:0 10px', 'aria-label': `${stageLabel(m.stage)} kaydını iptal et`, onclick: () => { S.cancelFor = m.id; S.msg.cancel = null; render(); } }, 'İptal et') : null) : null))))) : el('p', { class: 'muted' }, 'Henüz üretim kaydı yok.');
+    let form = null;
+    if (target && canCancel()) {
+      const prob = cancelProblem(target, moves);
+      const reason = String(S.drafts['c-reason'] || '').trim();
+      form = el('div', { class: 'cancel-box', role: 'group', 'aria-label': 'Kayıt iptali' },
+        el('h3', {}, 'Kaydı iptal et'),
+        el('p', { class: 'small' }, `${stageLabel(target.stage)} · ${fmt(target.good)} sağlam, ${fmt(target.defect)} hatalı${target.color ? ' · ' + target.color : ''} · ${fmtTime(target.at)}. Kayıt silinmez; eksi adetli bir iptal kaydı eklenir.`),
+        prob ? el('div', { class: 'status-line bad', role: 'alert' }, prob) : null,
+        field('İptal gerekçesi (zorunlu)', draftInput('c-reason', { tag: 'textarea', rows: '2', maxlength: '300', placeholder: 'örn. yanlış föye girildi', onupdate: () => render() })),
+        el('div', { class: 'row' }, el('button', { class: 'btn danger', id: 'c-ok', disabled: !!prob || reason.length < 5 || S.saving, onclick: () => reverseMove(target) }, S.saving ? 'İşleniyor…' : 'İptali onayla'),
+          el('button', { class: 'btn ghost', onclick: () => { S.cancelFor = null; delete S.drafts['c-reason']; S.msg.cancel = null; render(); } }, 'Vazgeç')),
+        reason.length < 5 ? el('p', { class: 'small muted' }, 'Gerekçe en az 5 karakter olmalı.') : null);
+    }
+    return el('div', { style: 'display:grid;gap:12px' }, table, form, msgLine('cancel'),
+      canCancel() ? null : el('p', { class: 'small muted' }, 'Yanlış kayıtları yönetici gerekçe yazarak iptal eder.'));
+  }
+
+  function stockPanel(id, f, stokRows) {
+    const bal = stockBalance(id);
+    const box = el('div', { style: 'display:grid;gap:12px' },
+      bal.length ? [el('h3', {}, 'Malzeme bakiyesi'), balanceTable(bal)] : null,
+      el('h3', {}, 'Stok hareketleri'),
+      recTable('stok', id, [['Tür', (x) => x.type], ['Malzeme', (x) => x.material], ['Miktar', (x) => `${fmt(x.qty)} ${x.unit}`, 'n']]),
+      canWrite() ? el('div', { class: 'form' },
+        field('Tür', draftInput('s-type', { tag: 'select' }, 'Giriş')), field('Malzeme', draftInput('s-mat', { placeholder: 'örn. kumaş, etiket' }, f.fabric || '')),
+        field('Miktar', draftInput('s-qty', { inputmode: 'decimal', placeholder: '0' })), field('Birim', draftInput('s-unit', { tag: 'select' }, 'kg'))) : null,
+      canWrite() ? el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => addStock(id) }, 'Stok hareketi ekle'), msgLine('stok')) : null);
+    if (canWrite()) {
+      const t = box.querySelector('#s-type'); ['Giriş', 'Çıkış', 'İade', 'Fire'].forEach((o) => t.append(el('option', { value: o, selected: (S.drafts['s-type'] || 'Giriş') === o }, STOCK_LABEL[o])));
+      const u = box.querySelector('#s-unit'); ['kg', 'm', 'adet', 'top'].forEach((o) => u.append(el('option', { value: o, selected: (S.drafts['s-unit'] || 'kg') === o }, o)));
+    }
+    return box;
+  }
+
+  /** Safe cancel (Paket 2): editors only, reason required, once per movement, never when a later stage has used the pieces. */
+  async function reverseMove(m) {
+    if (!canCancel()) return setMsg('cancel', 'Kayıt iptali yalnız yönetici yetkisiyle yapılır.', true);
+    const reason = String(S.drafts['c-reason'] || '').trim();
+    if (reason.length < 5) return setMsg('cancel', 'İptal gerekçesi yazın (en az 5 karakter).', true);
+    if (S.saving) return; S.saving = true; render();
+    const stale = (t) => { const e = new Error(t); e.code = 'stale'; return e; };
+    try {
+      await withFoyLock(m.foyId, async () => {
+        const fresh = await freshMoves(m.foyId);
+        const cur = fresh.find((x) => x.id === m.id);
+        if (!cur) throw stale('Kayıt bulunamadı; sayfayı yenileyip tekrar deneyin.');
+        const prob = cancelProblem(cur, fresh); if (prob) throw stale(prob);
+        await S.db.collection('hareketler').doc('iptal-' + m.id).set({ ...reversalOf(cur), reason: reason.slice(0, 300), note: '', at: nowIso(), role: roleName(), uid: S.uid || null });
+        await logHistory(m.foyId, 'hareket.iptal', `${stageLabel(cur.stage)} kaydı iptal edildi (${fmt(cur.good)} sağlam, ${fmt(cur.defect)} hatalı) · gerekçe: ${reason.slice(0, 300)}`, { reverses: m.id, reason: reason.slice(0, 300) });
+      });
+      S.cancelFor = null; delete S.drafts['c-reason']; S.saving = false; setMsg('cancel', 'İptal kaydı oluşturuldu.');
+    } catch (e) { S.saving = false; setMsg('cancel', e?.code === 'stale' ? e.message : writeErr(e), true); }
+  }
+  async function addStock(foyId, px = 's', mk = 'stok') {
+    const type = S.drafts[px + '-type'] || 'Giriş', unit = S.drafts[px + '-unit'] || 'kg';
+    const pa = parseAmount(S.drafts[px + '-qty'], unit);
+    const mat = String(S.drafts[px + '-mat'] ?? (S.foyler.get(foyId)?.fabric || '')).trim();
+    if (pa.error) return setMsg(mk, `Miktar ${pa.error}.`, true);
+    const qty = pa.value;
+    if (!mat) return setMsg(mk, 'Malzeme adını yazın.', true);
+    const short = (rows) => { if (STOCK_SIGN[type] > 0) return null; const b = stockBalance(foyId, rows).find((x) => norm(x.material) === norm(mat) && x.unit === unit); const have = b ? b.kalan : 0;
+      return qty > have ? `${mat}: stokta ${fmt(have)} ${unit} var; ${fmt(qty)} ${unit} ${type.toLocaleLowerCase('tr-TR')} yapılamaz. Önce giriş kaydedin.` : null; };
+    const pre = short(); if (pre) return setMsg(mk, pre, true);
+    if (S.saving) return; S.saving = true;
+    try {
+      await withFoyLock(foyId, async () => {
+        const snap = await S.db.collection('stok').where('foyId', '==', foyId).get();
+        const fresh = snap.docs.filter((x) => x.exists).map((x) => ({ id: x.id, ...(x.data() || {}) })).filter((x) => x.foyId === foyId);
+        S.stok = [...S.stok.filter((x) => x.foyId !== foyId), ...fresh];
+        const again = short(fresh); if (again) { const e = new Error(again); e.code = 'stale'; throw e; }
+        await S.db.collection('stok').doc(rid()).set({ foyId, type, material: mat.slice(0, 120), qty, unit, at: nowIso(), role: roleName(), uid: S.uid || null });
+        await logHistory(foyId, 'stok', `Stok ${type.toLocaleLowerCase('tr-TR')}: ${fmt(qty)} ${unit} ${mat}`);
+      });
+      delete S.drafts[px + '-qty']; S.saving = false; setMsg(mk, 'Stok hareketi kaydedildi.');
+    } catch (e) { S.saving = false; setMsg(mk, e?.code === 'stale' ? e.message : writeErr(e), true); }
+  }
+  async function addNote(foyId) {
+    const t = String(S.drafts['n-text'] || '').trim(); if (!t) return setMsg('note', 'Not boş.', true);
+    try { await logHistory(foyId, 'not', t.slice(0, 1000)); delete S.drafts['n-text']; setMsg('note', 'Not kaydedildi.'); } catch (e) { setMsg('note', writeErr(e), true); }
+  }
+  async function saveDue(foyId) {
+    const f = S.foyler.get(foyId); const v = S.drafts['a-due'] ?? f.dueDate ?? '';
+    if (v && !isValidDate(v)) return setMsg('admin', 'Geçerli bir tarih seçin.', true);
+    if ((v || null) === (f.dueDate || null)) return setMsg('admin', 'Termin değişmedi.');
+    try {
+      await S.db.doc('foyler/' + foyId).update({ dueDate: v || null, updatedAt: nowIso() });
+      await logHistory(foyId, 'termin', `Termin ${fmtDate(f.dueDate) || 'yok'} → ${fmtDate(v) || 'yok'}`, { before: f.dueDate || null, after: v || null });
+      setMsg('admin', 'Termin kaydedildi.');
+    } catch (e) { setMsg('admin', writeErr(e), true); }
+  }
+  async function toggleArchive(foyId) {
+    const f = S.foyler.get(foyId);
+    try { await S.db.doc('foyler/' + foyId).update({ archived: !f.archived, updatedAt: nowIso() }); await logHistory(foyId, 'arsiv', f.archived ? 'Arşivden çıkarıldı' : 'Arşivlendi'); setMsg('admin', f.archived ? 'Arşivden çıkarıldı.' : 'Arşivlendi.'); }
+    catch (e) { setMsg('admin', writeErr(e), true); }
+  }
+
+  // ================================================================ 4. New föy + AI reading
+  function viewNew() {
+    if (!(S.canEdit || S.role === 'Planlama')) return el('div', { class: 'panel empty' }, el('h2', {}, 'Föy ekleme yetkiniz yok'), el('p', {}, 'Yeni föyü Yönetim veya Planlama ekler.'));
+    const d = S.newFoy;
+    const pick = el('div', { class: 'panel' }, el('h2', {}, '1 · Föyün fotoğrafı'),
+      el('p', { class: 'small muted' }, 'Tüm sayfa görünsün, düz ve aydınlık çekin. Fotoğraf föye eklenir; bilgileri aşağıda siz girersiniz.'),
+      el('div', { class: 'row' },
+        // the file input itself covers each button, so a tap always reaches it (some phone apps ignore label-to-hidden-input taps)
+        el('span', { class: 'btn file-btn' }, 'Fotoğraf çek', el('input', { id: 'photo-cam', type: 'file', accept: 'image/*', capture: 'environment', 'aria-label': 'Fotoğraf çek', onchange: onPhoto })),
+        el('span', { class: 'btn ghost file-btn' }, S.photo ? 'Başka fotoğraf seç' : 'Galeriden seç', el('input', { id: 'photo', type: 'file', accept: 'image/*', 'aria-label': 'Galeriden fotoğraf seç', onchange: onPhoto })),
+        S.photo && S.sample && S.imagesOk ? el('button', { class: 'btn', disabled: S.ai.busy, onclick: readWithAi }, S.ai.busy ? 'Okunuyor…' : 'Yapay zekâ ile oku') : null,
+        S.ai.busy ? el('button', { class: 'btn ghost', onclick: () => S.ai.ctl?.abort() }, 'Durdur') : null,
+        !d ? el('button', { class: 'btn ghost', onclick: () => { S.newFoy = blankDraft(); render(); } }, 'Elle gir') : null),
+      !S.photo ? pasteBox('paste-foy', 'Veya kopyaladığınız fotoğrafı buraya yapıştırın', usePhoto) : null,
+      msgLine('paste-foy'),
+      !S.photo ? el('p', { class: 'small muted' }, PICK_HELP) : null,
+      S.ai.msg ? el('div', { class: 'status-line ' + (S.ai.bad ? 'bad' : '') }, S.ai.msg) : null,
+      S.photoUrl ? el('img', { class: 'preview', src: S.photoUrl, alt: 'Seçilen föy fotoğrafı' }) : null);
+    return el('div', { style: 'display:grid;gap:16px' }, el('h1', {}, 'Yeni föy'), pick, d ? reviewForm(d) : null);
+  }
+
+  /** Accept any phone photo; re-encode to JPEG (max 2400 px) when the type is not one the reader takes or the file is large. */
+  /** Any phone photo → a JPEG/PNG/WebP the reader accepts (max 2400 px). Throws when the image cannot be opened. */
+  async function normalizeImage(file) {
+    if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= 5e6) return file;
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.88));
+      if (!blob) throw new Error('encode');
+      return new File([blob], 'foto.jpg', { type: 'image/jpeg' });
+    } finally { URL.revokeObjectURL(url); }
+  }
+  /** A box to paste a copied photo into (long-press → Yapıştır). For phone apps that do not open the file picker from a page. */
+  function pasteBox(id, label, onFile) {
+    const take = (list) => { const f = [...(list || [])].find((x) => x.kind === 'file' && /^image\//.test(x.type)); return f ? f.getAsFile() : null; };
+    return el('div', { id, class: 'paste', contenteditable: 'true', role: 'textbox', 'aria-label': label, spellcheck: 'false',
+      onpaste: (e) => { e.preventDefault(); const f = take(e.clipboardData?.items); e.target.textContent = ''; if (f) onFile(f); else { e.target.textContent = ''; setMsg(id, 'Panoda fotoğraf yok. Galeride fotoğrafı açıp "Kopyala" deyin, sonra burada basılı tutup "Yapıştır".', true); } },
+      ondrop: (e) => { e.preventDefault(); const f = [...(e.dataTransfer?.files || [])].find((x) => /^image\//.test(x.type)); if (f) onFile(f); },
+      ondragover: (e) => e.preventDefault(),
+      oninput: (e) => { e.target.textContent = ''; } }, label);
+  }
+  const PICK_HELP = 'Kamera açılmazsa fotoğrafı galeride "Kopyala" deyip yukarıdaki kutuya basılı tutarak "Yapıştır" seçin.';
+  async function onPhoto(e) {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
+    return usePhoto(file);
+  }
+  async function usePhoto(file) {
+    S.ai.bad = false; S.ai.msg = 'Fotoğraf hazırlanıyor…'; render();
+    let out;
+    try { out = await normalizeImage(file); } catch { S.ai.bad = true; S.ai.msg = 'Bu fotoğraf açılamadı. Kamerayla JPEG olarak çekip tekrar deneyin.'; render(); return; }
+    S.photo = out; S.photoUrl && URL.revokeObjectURL(S.photoUrl); S.photoUrl = URL.createObjectURL(out); S.newFoy = S.newFoy || blankDraft(); S.ai.msg = ''; render();
+  }
+
+  async function readWithAi() {
+    if (!S.photo || !S.sample) return;
+    S.ai.busy = true; S.ai.bad = false; S.ai.msg = 'Okunuyor… genellikle 15–60 saniye sürer.'; S.ai.ctl = new AbortController(); render();
+    try {
+      const raw = await S.sample.json(AI_PROMPT, { images: [S.photo], signal: S.ai.ctl.signal });
+      const d = draftFromAi(raw);
+      d.modelBlob = d.box ? await cropBlob(S.photo, d.box) : null;
+      if (d.modelBlob) { d.modelUrl = URL.createObjectURL(d.modelBlob); d.useModel = true; }
+      S.newFoy = d; S.drafts = Object.fromEntries(Object.entries(S.drafts).filter(([k]) => !k.startsWith('nf-')));
+      S.ai.msg = d.verify.length ? `Okundu. ${d.verify.length} alan doğrulama bekliyor.` : 'Okundu. Bilgileri kağıtla karşılaştırıp kaydedin.';
+    } catch (e) {
+      S.ai.bad = true;
+      S.ai.msg = { cancelled: 'Okuma durduruldu.', not_granted: 'Claude kullanım izni verilmedi; föyü elle girebilirsiniz.', rate_limited: 'Çok sık okuma yapıldı veya kullanım sınırına ulaşıldı; biraz sonra deneyin.',
+        image_rejected: 'Fotoğraf kabul edilmedi; farklı bir fotoğraf deneyin.', invalid_json: 'Okuma sonucu anlaşılamadı; tekrar deneyin veya elle girin.', refused: 'Bu fotoğraf okunamadı.', images_unavailable: 'Bu görünümde fotoğraf gönderilemiyor; elle girin.' }[e?.code] || (e instanceof Error ? e.message : 'Okuma başarısız; tekrar deneyin veya elle girin.');
+    } finally { S.ai.busy = false; render(); }
+  }
+
+  function reviewForm(d) {
+    const hd = (k, label, attrs = {}) => field(label, draftInput('nf-' + k, { ...attrs, onupdate: (v) => { d.head[k] = v; render(); } }, d.head[k]), d.flags.has(k));
+    const sectionsEl = d.sections.map((s, si) => {
+      const sum = s.lines.reduce((a, l) => a + (int(l.quantity) || 0), 0); const pt = int(s.printedTotal);
+      return el('div', { class: 'panel', style: 'background:var(--bg)' },
+        el('div', { class: 'form' },
+          field('Tablo adı', draftInput(`nf-s${si}-title`, { onupdate: (v) => { s.title = v; render(); } }, s.title)),
+          field('Tür', (() => { const sel = el('select', { id: `nf-s${si}-kind`, onchange: (e) => { s.kind = e.target.value; } }, Object.entries(KIND).map(([k, v]) => el('option', { value: k, selected: s.kind === k }, v))); return sel; })()),
+          field('Kağıttaki toplam', draftInput(`nf-s${si}-pt`, { inputmode: 'numeric', onupdate: (v) => { s.printedTotal = v; render(); } }, s.printedTotal))),
+        el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), el('th', {}, 'Beden'), el('th', { class: 'n' }, 'Adet'), el('th'))),
+          el('tbody', {}, s.lines.map((l, li) => el('tr', {},
+            el('td', {}, draftInput(`nf-s${si}-l${li}-c`, { 'aria-label': 'Renk', onupdate: (v) => { l.color = v; render(); } }, l.color)),
+            el('td', {}, draftInput(`nf-s${si}-l${li}-z`, { 'aria-label': 'Beden', placeholder: 'tümü', onupdate: (v) => { l.size = v; } }, l.size)),
+            el('td', {}, draftInput(`nf-s${si}-l${li}-q`, { 'aria-label': 'Adet', inputmode: 'numeric', class: l.flag ? 'flag' : null, onupdate: (v) => { l.quantity = v; render(); } }, l.quantity)),
+            el('td', {}, el('button', { class: 'btn ghost', style: 'min-height:36px;padding:0 10px', 'aria-label': 'Satırı sil', onclick: () => { s.lines.splice(li, 1); clearSectionDrafts(); render(); } }, '✕'))))),
+          el('tfoot', {}, el('tr', {}, el('td', { colspan: '2' }, 'Satır toplamı'), el('td', { class: 'n ' + (Number.isInteger(pt) ? (pt === sum ? 'ok' : 'bad') : '') }, fmt(sum)), el('td'))))),
+        el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => { s.lines.push({ color: '', size: '', quantity: '', flag: false }); render(); } }, '+ Satır'),
+          Number.isInteger(pt) && pt !== sum ? el('span', { class: 'bad small' }, `Kağıtta ${fmt(pt)}, satırlar ${fmt(sum)}`) : null,
+          d.sections.length > 1 ? el('button', { class: 'btn danger', style: 'margin-left:auto', onclick: () => { d.sections.splice(si, 1); clearSectionDrafts(); render(); } }, 'Tabloyu sil') : null));
+    });
+    const sizesStr = d.sizes.map((z) => z.ratio ? `${z.size}:${z.ratio}` : z.size).join(', ');
+    const verify = d.verify.length ? el('section', { class: 'panel' }, el('h2', {}, 'Doğrulanması gereken alanlar'),
+      el('p', { class: 'small muted' }, 'Yapay zekâ bu alanlardan emin olamadı. Kağıtla karşılaştırın, gerekirse düzeltin ve işaretleyin.'),
+      el('ul', { class: 'verify' }, d.verify.map((v, i) => el('li', {}, el('label', {}, el('input', { type: 'checkbox', id: 'nf-v' + i, checked: v.ok, onchange: (e) => { v.ok = e.target.checked; render(); } }), el('span', {}, v.text)))))) : null;
+    const problems = draftProblems(d);
+    return el('div', { style: 'display:grid;gap:16px' },
+      verify,
+      el('section', { class: 'panel' }, el('h2', {}, '2 · Föy bilgileri'),
+        el('div', { class: 'form' }, hd('partyNo', 'Parti no'), hd('modelCode', 'Model no'), hd('modelName', 'Model adı'), hd('customer', 'Müşteri'), hd('productType', 'Ürün'),
+          hd('fabric', 'Kumaş'), hd('composition', 'Kompozisyon'), hd('labelBrand', 'Etiket'), hd('cuttingDate', 'Kesim tarihi', { type: 'date' }), hd('dueDate', 'Termin', { type: 'date' }), hd('workshop', 'Atölye')),
+        field('Bedenler ve oran (örn. L:1, XL:1, XXL:1, 3XL:1)', draftInput('nf-sizes', { onupdate: (v) => { setTimeout(render); d.sizes = v.split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const [size, r] = x.split(':').map((y) => y.trim()); return { size, ratio: r || '' }; }); } }, sizesStr)),
+        field('Baskı / aksesuar', draftInput('nf-dec', { onupdate: (v) => { d.decorations = v; } }, d.decorations)),
+        field('Üretim açıklamaları (her satır bir not)', draftInput('nf-notes', { tag: 'textarea', rows: '3', onupdate: (v) => { d.notes = v; } }, d.notes))),
+      el('section', { class: 'panel' }, el('div', { class: 'row between' }, el('h2', {}, '3 · Renk ve beden adetleri'),
+        el('button', { class: 'btn ghost', onclick: () => { d.sections.push({ title: 'Kesim adetleri', kind: 'cut', printedTotal: '', lines: [{ color: '', size: '', quantity: '', flag: false }] }); render(); } }, '+ Tablo')),
+        el('p', { class: 'small muted' }, 'Hesaplar yalnız "Kesim planı" türündeki tablodan yapılır. Föyde istenen adet de yazıyorsa "İstenen" olarak girebilirsiniz; bilgi olarak saklanır, hesaba katılmaz. Beden boş bırakılırsa adet bedenlere orana göre dağıtılır.'), ...sectionsEl),
+      d.modelUrl ? el('section', { class: 'panel' }, el('h2', {}, 'Model görseli'), el('div', { class: 'media' }, el('img', { src: d.modelUrl, alt: 'Föyden kesilen model çizimi' }),
+        el('label', { class: 'row', style: 'align-self:start' }, el('input', { type: 'checkbox', id: 'nf-usemodel', checked: d.useModel, onchange: (e) => { d.useModel = e.target.checked; } }), 'Bu görseli model görseli olarak kaydet'))) : null,
+      findDupe(d.head) ? el('section', { class: 'panel' }, el('h2', {}, 'Aynı parti ve model kayıtlı'),
+        el('p', { class: 'small' }, `${foyTitle(findDupe(d.head)[1])} zaten var. Bu yeni föy ayrı bir sipariş veya revizyonsa işaretleyin; değilse kaydetmeyin.`),
+        el('label', { class: 'row' }, el('input', { type: 'checkbox', id: 'nf-rev', checked: !!d.revision, onchange: (e) => { d.revision = e.target.checked; render(); } }), 'Bu föy ayrı bir sipariş veya revizyon'),
+        d.revision ? field('Açıklama (isteğe bağlı)', draftInput('nf-revnote', { placeholder: 'örn. ek sipariş, renk değişikliği', onupdate: (v) => { d.revisionNote = v; } }, d.revisionNote || '')) : null) : null,
+      el('section', { class: 'panel' }, el('h2', {}, '4 · Kaydet'),
+        problems.length ? el('ul', { class: 'issues' }, problems.map((t) => el('li', { class: 'warn' }, t))) : el('p', { class: 'ok' }, 'Kayda hazır.'),
+        el('div', { class: 'row' }, el('button', { class: 'btn', id: 'nf-save', disabled: problems.length > 0 || S.saving, onclick: saveNewFoy }, S.saving ? 'Kaydediliyor…' : 'Föyü kaydet'),
+          d.imageFailed && !S.saving ? el('button', { class: 'btn ghost', onclick: () => { d.skipImages = true; saveNewFoy(); } }, 'Görselsiz kaydet') : null,
+          el('button', { class: 'btn ghost', onclick: () => { S.newFoy = null; S.photo = null; S.photoUrl = null; S.ai.msg = ''; clearSectionDrafts(true); render(); } }, 'Vazgeç'), msgLine('new'))));
+  }
+  function clearSectionDrafts(all) { for (const k of Object.keys(S.drafts)) if (all ? k.startsWith('nf-') : /^nf-s\d/.test(k)) delete S.drafts[k]; }
+
+  const findDupe = (h) => (h.partyNo || h.modelCode) ? [...S.foyler].find(([, o]) => !o.archived && norm(o.partyNo) === norm(h.partyNo) && norm(o.modelCode) === norm(h.modelCode)) : null;
+  function draftProblems(d) {
+    const p = [];
+    if (!d.head.partyNo.trim() && !d.head.modelCode.trim()) p.push('Parti no veya model no girin.');
+    const unv = d.verify.filter((v) => !v.ok).length; if (unv) p.push(`${unv} alan doğrulanmadı.`);
+    for (const [k, label] of [['cuttingDate', 'Kesim tarihi'], ['dueDate', 'Termin']]) if (d.head[k] && !isValidDate(d.head[k])) p.push(`${label} geçerli bir tarih değil.`);
+    if (isValidDate(d.head.cuttingDate) && isValidDate(d.head.dueDate) && d.head.dueDate < d.head.cuttingDate) p.push('Termin, kesim tarihinden önce olamaz.');
+    let orderLines = 0;
+    for (const s of d.sections) {
+      if (!s.title.trim()) p.push('Her tablonun bir adı olmalı.');
+      for (const l of s.lines) {
+        if (!l.color.trim() && !String(l.quantity).trim() && !l.size.trim()) continue;
+        if (!l.color.trim()) p.push(`"${s.title}": rengi boş satır var.`);
+        const q = parseQty(l.quantity);
+        if (q.error) p.push(`"${s.title}" · ${l.color || 'satır'}${l.size ? ' ' + l.size : ''}: adet ${q.error}.`);
+        else if (s.kind === 'cut' && l.color.trim()) orderLines++;
+      }
+      if (String(s.printedTotal).trim()) { const pt = parseQty(s.printedTotal); if (pt.error) p.push(`"${s.title}": kağıttaki toplam ${pt.error}.`); }
+    }
+    if (!orderLines) p.push('En az bir "Kesim planı" tablosunda renk ve adet satırı girin (istenen adet hesaba katılmaz).');
+    for (const z of d.sizes) if (!z.size) p.push('Beden adı boş olamaz.'); else if (z.ratio !== '' && !/^\d+$/.test(String(z.ratio))) p.push(`Beden oranı tam sayı olmalı (${z.size}).`);
+    const dupe = findDupe(d.head);
+    if (dupe && !d.revision) p.push(`Bu parti ve model zaten kayıtlı (${foyTitle(dupe[1])}). Ayrı bir sipariş veya revizyonsa aşağıda işaretleyin.`);
+    return [...new Set(p)];
+  }
+
+  async function saveNewFoy() {
+    const d = S.newFoy; if (!d || draftProblems(d).length || S.saving) return;
+    S.saving = true; S.msg.new = null; render();
+    const id = d.id || (d.id = `${slug(d.head.partyNo || 'p')}-${slug(d.head.modelCode || 'm')}-${rid().slice(0, 6)}`);
+    try {
+      // images first; a failed upload stops the save and asks — never silently dropped
+      if (S.assets && S.photo && !d.skipImages && !d.sheetImage) {
+        try { const a = await S.assets.upload(S.photo); d.sheetImage = { url: a.url, id: a.id }; }
+        catch { S.saving = false; d.imageFailed = true; return setMsg('new', 'Föy fotoğrafı yüklenemedi. Tekrar deneyin veya görselsiz kaydedin.', true); }
+      }
+      if (S.assets && d.useModel && d.modelBlob && !d.skipImages && !d.modelImage) {
+        try { const b = await S.assets.upload(d.modelBlob); d.modelImage = { url: b.url, id: b.id }; }
+        catch { S.saving = false; d.imageFailed = true; return setMsg('new', 'Model görseli yüklenemedi. Tekrar deneyin veya görselsiz kaydedin.', true); }
+      }
+      const h = Object.fromEntries(Object.entries(d.head).map(([k, v]) => [k, String(v).trim() || null]));
+      const sections = d.sections.map((s) => ({
+        title: s.title.trim(), kind: s.kind, printedTotal: String(s.printedTotal).trim() ? parseQty(s.printedTotal).value : null,
+        lines: s.lines.filter((l) => l.color.trim()).map((l) => ({ color: l.color.trim(), size: l.size.trim() || null, quantity: parseQty(l.quantity).value })),
+      })).filter((s) => s.lines.length);
+      const sizes = d.sizes.map((z) => ({ size: z.size, ratio: z.ratio === '' ? null : Number(z.ratio) }));
+      const dupe = findDupe(d.head);
+      const at = nowIso();
+      // order data first: a föy never exists without its quantities; an order without a föy is listed as an unfinished record
+      await S.db.doc('siparisler/' + id).set({ foyId: id, sections, sizes, createdAt: at, role: roleName() });
+      await S.db.doc('foyler/' + id).set({ ...h, schema: 2, notes: d.notes.split('\n').map((x) => x.trim()).filter(Boolean), decorations: d.decorations.split(',').map((x) => x.trim()).filter(Boolean),
+        measurements: d.measurements, sizes, readingNotes: [], archived: false,
+        sheetImageUrl: d.sheetImage?.url || null, sheetImageId: d.sheetImage?.id || null, modelImageUrl: d.modelImage?.url || null, modelImageId: d.modelImage?.id || null,
+        imagesSkipped: !!d.skipImages && !!S.photo,
+        revisionOf: dupe && d.revision ? dupe[0] : null, revisionNote: dupe && d.revision ? (d.revisionNote || '').trim().slice(0, 300) || null : null,
+        source: d.source === 'ai' ? 'Fotoğraftan okundu (yapay zekâ), kullanıcı doğruladı' : 'Elle girildi', createdAt: at, updatedAt: at, createdRole: roleName() });
+      await logHistory(id, 'foy.olustur', `Föy oluşturuldu (${d.source === 'ai' ? 'fotoğraftan, doğrulandı' : 'elle'}), ${fmt(sections.reduce((a, s) => a + secTotal(s), 0))} adet satır${d.skipImages && S.photo ? ', görselsiz' : ''}`);
+      S.newFoy = null; S.photo = null; S.photoUrl = null; S.ai.msg = ''; clearSectionDrafts(true); S.saving = false; S.msg.new = null;
+      go('foy-' + id);
+    } catch (e) { S.saving = false; setMsg('new', writeErr(e), true); }
+  }
+
+  // ================================================================ 5a. Station screen (one role, one stage)
+  /** Work rows of one föy at one stage: kesim by colour × size from the föy's cut table, later stages by colour. */
+  function stationRows(id, stageKey, movesOverride) {
+    const moves = (movesOverride || movesOf(id)).filter((m) => stageOf(m) === stageKey);
+    const p = pipeline(id, movesOverride); const st = p.stages.find((s) => s.key === stageKey);
+    const done = new Map();
+    for (const m of moves) { const k = norm(m.color) + '|' + (m.size ? norm(m.size) : '-'); done.set(k, (done.get(k) || 0) + (Number(m.good) || 0) + (Number(m.defect) || 0)); }
+    const rows = [];
+    if (stageKey === 'kesim' && orderSections(id).cut) {
+      const g = gridOf(orderSections(id).cut, orderOf(id).sizes);
+      for (const r of g.rows.values()) {
+        for (const c of g.cols) if (r.cells[c]) rows.push({ color: r.color, size: c, plan: r.cells[c], done: done.get(norm(r.color) + '|' + norm(c)) || 0 });
+        if (r.rest) rows.push({ color: r.color, size: '-', plan: r.rest, done: done.get(norm(r.color) + '|-') || 0 });
+      }
+    } else if (st.colorKnown && st.colors.size) {
+      for (const c of st.colors.values()) rows.push({ color: c.color, size: null, plan: st.free ? null : c.input, done: c.good + c.defect });
+    } else rows.push({ color: null, size: null, plan: st.free ? null : st.input, done: st.good + st.defect });
+    return { st, rows };
+  }
+  function stationProblem(id, stageKey, color, size, qty, movesOverride) {
+    const { rows } = stationRows(id, stageKey, movesOverride);
+    const colors = [...new Set(rows.map((r) => r.color).filter(Boolean))];
+    if (colors.length && !color) return 'Renk seçin.';
+    const sized = rows.filter((r) => norm(r.color) === norm(color) && r.size && r.size !== '-');
+    if (sized.length && !size) return 'Beden seçin.';
+    if (!Number.isInteger(qty) || qty <= 0) return 'Adet 0\'dan büyük tam sayı olmalı.';
+    if (stageKey === 'kesim') {
+      const r = rows.find((x) => norm(x.color) === norm(color) && (x.size === size || (!size && x.size === '-')));
+      if (r && r.plan != null && r.done + qty > r.plan) return `${color}${r.size !== '-' ? ' ' + r.size : ''}: kesilecek ${fmt(r.plan)}, kesilen ${fmt(r.done)}; en fazla ${fmt(Math.max(0, r.plan - r.done))} girilebilir.`;
+    }
+    return validateMove(id, stageKey, color || '', qty, 0, movesOverride);
+  }
+
+  /** Two-way switch inside one role's screen (e.g. Dikim / Ütü-Paket). Returns [current key, element]. */
+  function subTabs(key, opts) {
+    const cur = opts.some(([k]) => k === S.drafts[key]) ? S.drafts[key] : opts[0][0];
+    return [cur, el('div', { class: 'tabs-2', role: 'group', 'aria-label': 'Bölüm' }, opts.map(([k, t]) => el('button', { type: 'button', id: key + '-' + k, 'aria-pressed': String(k === cur), onclick: () => { S.drafts[key] = k; render(); } }, t)))];
+  }
+  function viewStation(stageKey) {
+    const label = stageKey === 'kesim' ? 'Kesimhane' : stageLabel(stageKey);
+    const stDef = STAGES.find((s) => s.key === stageKey);
+    if (loading() && !S.foyler.size) return waitBox();
+    const work = activeFoys().map(([id, f]) => { const p = pipeline(id); return { id, f, p, st: p.stages.find((s) => s.key === stageKey) }; })
+      .filter(({ id, p, st }) => stageKey !== 'kesim' || S.kesimOnay.has(id) || movesOf(id).some((m) => stageOf(m) === 'kesim'))
+      .filter(({ p, st }) => (st.free ? ['Yeni', 'Kesim'].includes(p.current) : st.input > 0 && st.remaining > 0))
+      .sort((a, b) => String(a.f.dueDate || '9999').localeCompare(String(b.f.dueDate || '9999')));
+    return el('div', { style: 'display:grid;gap:14px' },
+      el('div', {}, el('h1', {}, label), el('p', { class: 'muted small' }, work.length ? `${work.length} föy bekliyor.` : ''),
+        msgLine('st-' + stageKey),
+        stDef.fason ? el('p', { class: 'muted small' }, `${stDef.fason} fasonundan dönenler Sevkiyat'ın teslim alma kaydıyla kendiliğinden sayılır; buraya yalnız içeride yapılanı girin.`) : null),
+      work.length ? work.map(({ id, f }) => stationCard(id, f, stageKey)) : el('div', { class: 'panel empty' }, el('p', {}, `${label} için bekleyen föy yok.`)));
+  }
+
+  function stationCard(id, f, stageKey) {
+    const { rows } = stationRows(id, stageKey);
+    const img = imgUrl(f.modelImageUrl);
+    const kesim = stageKey === 'kesim';
+    const colors = [...new Set(rows.map((r) => r.color).filter(Boolean))];
+    const cKey = `k-${id}-c`, zKey = `k-${id}-z`, qKey = `k-${id}-q`;
+    const color = colors.includes(S.drafts[cKey]) ? S.drafts[cKey] : '';
+    const sizes = rows.filter((r) => norm(r.color) === norm(color) && r.size).map((r) => r.size);
+    const size = sizes.includes(S.drafts[zKey]) ? S.drafts[zKey] : '';
+    const pq = parseQty(S.drafts[qKey] ?? '');
+    const err = S.drafts[qKey] == null || S.drafts[qKey] === '' ? null : pq.error ? `Adet ${pq.error}.` : stationProblem(id, stageKey, color, size === '-' ? '' : size, pq.value);
+    const sel = (key, opts, cur, ph) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; if (key === cKey) delete S.drafts[zKey]; render(); } },
+      el('option', { value: '' }, ph), opts.map(([v, t]) => el('option', { value: v, selected: v === cur }, t)));
+    const showSize = rows.some((r) => r.size && r.size !== '-');
+    const cutSec = kesim ? orderSections(id).cut : null;
+    const pastals = cutSec ? arr(cutSec.lines).map((l, i) => ({ no: `Pastal ${i + 1}`, color: l.color, size: l.size, qty: Number(l.quantity) || 0 })) : [];
+    const pKey = `k-${id}-p`; const pastal = pastals.some((x) => x.no === S.drafts[pKey]) ? S.drafts[pKey] : '';
+    const pDone = (no) => movesOf(id).filter((m) => m.stage === 'kesim' && m.lot === no).reduce((a, m) => a + (Number(m.good) || 0) + (Number(m.defect) || 0), 0);
+    const talimat = kesim ? [...arr(f.notes).map(maskNames), ...(arr(f.decorations).length ? ['Baskı / aksesuar: ' + arr(f.decorations).join(', ')] : [])] : [];
+    return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
+      el('div', { class: 'st-head' }, img ? el('img', { src: img, alt: 'Model' }) : el('span', { class: 'ph', 'aria-hidden': 'true' }, 'MODEL'),
+        el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')), f.modelName ? el('div', { class: 'small muted' }, f.modelName) : null,
+          !kesim ? (() => { const p = pipeline(id); const i = p.stages.findIndex((x) => x.key === stageKey); const st = p.stages[i]; const pv = p.stages[i - 1];
+            return el('div', { class: 'small muted' }, `Elde ${fmt(Math.max(0, pv.home))}${st.fasonda > 0 ? ` · fasonda ${fmt(st.fasonda)}` : ''}`); })() : null)),
+      el('div', { class: 'scroll' }, el('table', { class: 'qt' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), showSize ? el('th', {}, 'Beden') : null, el('th', { class: 'n' }, kesim ? 'Kesilecek' : 'Gelen'), el('th', { class: 'n' }, kesim ? 'Kesilen' : 'Yapılan'), el('th', { class: 'n' }, 'Kalan'))),
+        el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r.color || 'Tüm renkler'), showSize ? el('td', {}, r.size === '-' ? 'bedensiz' : r.size || '—') : null,
+          el('td', { class: 'n' }, r.plan == null ? '—' : fmt(r.plan)), el('td', { class: 'n' }, fmt(r.done)),
+          el('td', { class: 'n' + (r.plan != null && r.plan - r.done < 0 ? ' bad' : '') }, r.plan == null ? '—' : fmt(r.plan - r.done))))))),
+      talimat.length ? el('div', { class: 'notice', role: 'note' }, el('b', {}, 'Föy talimatları'), el('ul', { style: 'margin:4px 0 0;padding-left:18px' }, talimat.map((t) => el('li', {}, t)))) : null,
+      pastals.length > 1 ? el('div', { class: 'chips', 'aria-label': 'Pastallar' }, pastals.map((x) => el('span', { class: 'chip' + (pDone(x.no) >= x.qty ? ' ok' : '') }, `${x.no} · ${x.color}${x.size ? ' ' + x.size : ''} · ${fmt(pDone(x.no))}/${fmt(x.qty)}`))) : null,
+      canWrite() ? el('div', { class: 'st-form' },
+        pastals.length > 1 ? field('Pastal', el('select', { id: pKey, onchange: (e) => { S.drafts[pKey] = e.target.value; const x = pastals.find((y) => y.no === e.target.value); if (x) { S.drafts[cKey] = x.color; delete S.drafts[zKey]; } render(); } },
+          el('option', { value: '' }, 'Seçin'), pastals.map((x) => el('option', { value: x.no, selected: x.no === pastal }, `${x.no} · ${x.color}`)))) : null,
+        colors.length ? field('Renk', sel(cKey, colors.map((c) => [c, c]), color, 'Seçin')) : null,
+        showSize ? field('Beden', sel(zKey, sizes.map((z) => [z, z === '-' ? 'bedensiz' : z]), size, color ? 'Seçin' : 'Önce renk')) : null,
+        field('Adet', draftInput(qKey, { inputmode: 'numeric', placeholder: '0', onupdate: () => render() })),
+        el('button', { class: 'btn', id: `k-${id}-save`, disabled: !!err || S.saving || !(pq.value > 0), onclick: () => saveStation(id, stageKey, color, size === '-' ? '' : size, pastal) }, S.saving ? 'Kaydediliyor…' : 'Kaydet')) : null,
+      err ? el('div', { class: 'status-line bad', role: 'alert' }, err) : null);
+  }
+
+  // ================================================================ Sevkiyat: fason giden / gelen
+  /** One row per process · firm · source: sent, back good, back damaged, still outside. */
+  function fasonRows(foyId, rowsOverride) {
+    const m = new Map();
+    for (const x of rowsOverride || S.sevkler.filter((r) => r.foyId === foyId)) {
+      const k = [x.process, norm(x.firm), x.from].join('|');
+      const r = m.get(k) || { process: x.process, firm: x.firm, from: x.from, sent: 0, back: 0, bad: 0 };
+      if (x.dir === 'gonder') r.sent += Number(x.qty) || 0; else { r.back += Number(x.qty) || 0; r.bad += Number(x.defect) || 0; }
+      m.set(k, r);
+    }
+    return [...m.values()].map((r) => ({ ...r, out: r.sent - r.back - r.bad })).sort((a, b) => FASON.indexOf(a.process) - FASON.indexOf(b.process));
+  }
+  /** Pieces of a source stage that are at home: produced − sent out + came back good. */
+  function fasonAvailable(foyId, from, rowsOverride) {
+    return pipeline(foyId, null, rowsOverride).stages.find((x) => x.key === from).home;
+  }
+  function fasonProblem(foyId, d, rowsOverride) {
+    if (!FASON.includes(d.process)) return 'İşlem seçin.';
+    if (!d.firm) return 'Firma adını yazın.';
+    if (!FASON_FROM[d.from]) return 'Kesimden mi dikimden mi seçin.';
+    if (!Number.isInteger(d.qty) || d.qty < 0 || !Number.isInteger(d.defect) || d.defect < 0) return 'Adetler 0 veya pozitif tam sayı olmalı.';
+    if (d.qty + d.defect === 0) return 'Adet girin.';
+    if (d.dir === 'gonder') {
+      const have = fasonAvailable(foyId, d.from, rowsOverride);
+      if (d.qty > have) return `${FASON_FROM[d.from]} gönderilebilecek ${fmt(Math.max(0, have))} adet var; ${fmt(d.qty)} gönderilemez.${have <= 0 ? ` Önce ${d.from === 'kesim' ? 'Kesimhane' : 'Dikimhane'} kaydı girilmeli.` : ''}`;
+    } else {
+      const r = fasonRows(foyId, rowsOverride).find((x) => x.process === d.process && norm(x.firm) === norm(d.firm) && x.from === d.from);
+      const out = r ? r.out : 0;
+      if (d.qty + d.defect > out) return `${d.process} · ${d.firm}: dışarıda ${fmt(out)} adet var; ${fmt(d.qty + d.defect)} teslim alınamaz.`;
+    }
+    return null;
+  }
+  function viewSevkiyat() {
+    if (loading() && !S.foyler.size) return waitBox();
+    const act = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı').sort((a, b) => String(a[1].dueDate || '9999').localeCompare(String(b[1].dueDate || '9999')));
+    const firms = [...new Set(S.sevkler.map((x) => x.firm).filter(Boolean))];
+    return el('div', { style: 'display:grid;gap:14px' },
+      el('div', {}, el('h1', {}, 'Sevkiyat'), el('p', { class: 'muted small' }, 'Kesimden ve dikimden fasona giden, fasondan gelen ürünler')),
+      S.sample && S.imagesOk && canWrite() ? el('section', { class: 'panel', style: 'display:grid;gap:8px' },
+        el('div', { class: 'row' }, el('span', { class: 'btn ghost file-btn' }, S.irs.busy ? 'İrsaliye okunuyor…' : 'İrsaliyeden doldur',
+          el('input', { id: 'irs-photo', type: 'file', accept: 'image/*', 'aria-label': 'İrsaliye fotoğrafı', disabled: S.irs.busy || null, onchange: readIrsaliye }))),
+        el('p', { class: 'muted small' }, 'Sevk irsaliyesinin fotoğrafını seçin; firma, irsaliye no ve adet ilgili föyün formuna yazılır. Kaydetmeden önce kontrol edin.'),
+        pasteBox('paste-irs', 'Veya irsaliye fotoğrafını buraya yapıştırın', readIrsaliyeFile), msgLine('paste-irs'),
+        el('p', { class: 'small muted' }, PICK_HELP),
+        S.irs.msg ? el('div', { class: 'status-line' + (S.irs.bad ? ' bad' : ' ok'), role: 'status' }, S.irs.msg) : null) : null,
+      el('datalist', { id: 'dl-fason' }, firms.map((x) => el('option', { value: x }))),
+      act.length ? act.map(([id, f]) => fasonCard(id, f)) : el('div', { class: 'panel empty' }, el('p', {}, 'Açık föy yok.')));
+  }
+  const IRS_PROMPT = `Bu fotoğraf bir tekstil firmasının sevk irsaliyesi. Kağıtta yazanı aktar, tahmin etme; okunamayan alan için null yaz.
+JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye adı, "irsaliyeNo": irsaliye/seri-sıra numarası, "partiNo": parti numarası (P.NO), "modelKodu": model kodu,
+"adet": toplam adet (sayı), "yon": malı gönderen bizsek "gonder", bize geliyorsa "al", belli değilse null,
+"islem": şu listeden biri veya null: ${FASON.join(', ')}}`;
+  async function readIrsaliye(e) {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
+    return readIrsaliyeFile(file);
+  }
+  async function readIrsaliyeFile(file) {
+    if (S.irs.busy) return;
+    S.irs = { busy: true, msg: '', bad: false }; render();
+    try {
+      const img = await normalizeImage(file);
+      const r = await S.sample.json(IRS_PROMPT, { images: [img] });
+      const act = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı');
+      const hit = act.find(([, f]) => r?.partiNo && norm(f.partyNo) === norm(r.partiNo)) || act.find(([, f]) => r?.modelKodu && norm(f.modelCode) === norm(r.modelKodu));
+      if (!hit) { S.irs = { busy: false, bad: true, msg: `İrsaliyedeki parti/model (${[r?.partiNo, r?.modelKodu].filter(Boolean).join(' · ') || 'okunamadı'}) açık föylerde bulunamadı. Formu elle doldurun.` }; render(); return; }
+      const [id, f] = hit; const px = 'f-' + id;
+      S.drafts['sub-sevk'] = 'fason';
+      if (r.yon === 'gonder' || r.yon === 'al') S.drafts[px + '-dir'] = r.yon;
+      if (FASON.includes(r.islem)) S.drafts[px + '-proc'] = r.islem;
+      if (r.firma) S.drafts[px + '-firm'] = String(r.firma).slice(0, 80);
+      if (Number.isInteger(r.adet) && r.adet > 0) S.drafts[px + '-qty'] = String(r.adet);
+      if (r.irsaliyeNo) S.drafts[px + '-irs'] = String(r.irsaliyeNo).replace(/[^\p{L}\p{N} ._\/-]/gu, '').slice(0, 40);
+      S.irs = { busy: false, bad: false, msg: `İrsaliyeden dolduruldu: ${foyTitle(f)} · ${f.modelCode || ''}. Yön, işlem, kaynak ve adedi kontrol edip kaydedin.` };
+      render(); document.getElementById('fc-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) { S.irs = { busy: false, bad: true, msg: err?.code === 'not_granted' ? 'Okuma izni verilmedi.' : 'İrsaliye okunamadı; formu elle doldurun.' }; render(); }
+  }
+  function fasonCard(id, f) {
+    const px = 'f-' + id; const img = imgUrl(f.modelImageUrl); const rows = fasonRows(id);
+    const dir = S.drafts[px + '-dir'] === 'al' ? 'al' : 'gonder';
+    const sel = (key, opts, def) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; render(); } }, opts.map(([v, t]) => el('option', { value: v, selected: (S.drafts[key] || def) === v }, t)));
+    const colors = [...byColor(orderSections(id).cut).values()].map((c) => c.color);
+    const avail = Object.fromEntries(Object.keys(FASON_FROM).map((k) => [k, fasonAvailable(id, k)]));
+    return el('section', { class: 'panel st-card', id: 'fc-' + id, 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
+      el('div', { class: 'st-head' }, img ? el('img', { src: img, alt: 'Model' }) : el('span', { class: 'ph', 'aria-hidden': 'true' }, 'MODEL'),
+        el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')),
+          el('div', { class: 'small muted' }, `Elde: kesimden ${fmt(Math.max(0, avail.kesim))} · dikimden ${fmt(Math.max(0, avail.dikim))}`))),
+      rows.length ? el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Fason' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'İşlem'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Giden'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Hatalı'), el('th', { class: 'n' }, 'Dışarıda'))),
+        el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r.process, el('div', { class: 'small muted' }, FASON_FROM[r.from])), el('td', { style: 'white-space:normal' }, r.firm),
+          el('td', { class: 'n' }, fmt(r.sent)), el('td', { class: 'n' }, fmt(r.back)), el('td', { class: 'n' + (r.bad ? ' wrn' : '') }, fmt(r.bad)), el('td', { class: 'n' + (r.out ? ' wrn' : ' ok') }, r.out ? fmt(r.out) : '✓')))))) : el('p', { class: 'muted small' }, 'Bu föy için fason kaydı yok.'),
+      canWrite() ? [
+        el('div', { class: 'tabs-2', role: 'group', 'aria-label': 'Yön' },
+          el('button', { type: 'button', id: px + '-gonder', 'aria-pressed': String(dir === 'gonder'), onclick: () => { S.drafts[px + '-dir'] = 'gonder'; render(); } }, 'Gönder'),
+          el('button', { type: 'button', id: px + '-al', 'aria-pressed': String(dir === 'al'), onclick: () => { S.drafts[px + '-dir'] = 'al'; render(); } }, 'Teslim al')),
+        el('div', { class: 'st-form' },
+          field('İşlem', sel(px + '-proc', FASON.map((x) => [x, x]), 'Atölye')),
+          field('Firma', draftInput(px + '-firm', { list: 'dl-fason', placeholder: 'Atölye / firma adı', maxlength: '80' })),
+          field('Kaynak', sel(px + '-from', Object.entries(FASON_FROM), 'kesim')),
+          colors.length ? field('Renk (isteğe bağlı)', sel(px + '-color', [['', 'Tüm renkler'], ...colors.map((c) => [c, c])], '')) : null,
+          field(dir === 'gonder' ? 'Giden adet' : 'Gelen sağlam adet', draftInput(px + '-qty', { inputmode: 'numeric', placeholder: '0' })),
+          dir === 'al' ? field('Hatalı adet', draftInput(px + '-bad', { inputmode: 'numeric' }, '0')) : null,
+          field('İrsaliye no (isteğe bağlı)', draftInput(px + '-irs', { maxlength: '40' })),
+          el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => saveFason(id, px, dir) }, dir === 'gonder' ? 'Gönderildi' : 'Teslim alındı'))] : null,
+      msgLine(px));
+  }
+  async function saveFason(foyId, px, dir) {
+    const pq = parseQty(S.drafts[px + '-qty']); const pb = dir === 'al' ? parseQty(S.drafts[px + '-bad'] ?? '0') : { value: 0 };
+    if (pq.error) return setMsg(px, `Adet ${pq.error}.`, true);
+    if (pb.error) return setMsg(px, `Hatalı adet ${pb.error}${pb.empty ? '; yoksa 0 yazın' : ''}.`, true);
+    const irs = String(S.drafts[px + '-irs'] || '').trim();
+    if (irs && !/^[\p{L}\p{N} ._\/-]{1,40}$/u.test(irs)) return setMsg(px, 'İrsaliye no en fazla 40 karakter; harf, rakam ve . _ / - kullanın.', true);
+    const d = { dir, process: S.drafts[px + '-proc'] || 'Atölye', firm: String(S.drafts[px + '-firm'] || '').trim().slice(0, 80), from: S.drafts[px + '-from'] || 'kesim', color: S.drafts[px + '-color'] || '', qty: pq.value, defect: pb.value };
+    const pre = fasonProblem(foyId, d); if (pre) return setMsg(px, pre, true);
+    if (S.saving) return; S.saving = true; render();
+    try {
+      await withFoyLock(foyId, async () => {
+        await freshMoves(foyId);
+        const snap = await S.db.collection('sevkler').where('foyId', '==', foyId).get();
+        const fresh = snap.docs.filter((x) => x.exists).map((x) => ({ id: x.id, ...(x.data() || {}) })).filter((x) => x.foyId === foyId);
+        S.sevkler = [...S.sevkler.filter((x) => x.foyId !== foyId), ...fresh];
+        const again = fasonProblem(foyId, d, fresh); if (again) { const e = new Error(again); e.code = 'stale'; throw e; }
+        await S.db.collection('sevkler').doc(rid()).set({ foyId, dir: d.dir, process: d.process, firm: d.firm, from: d.from, color: d.color || null, qty: d.qty, defect: d.defect, irsaliye: irs || null, at: nowIso(), role: roleName(), uid: S.uid || null });
+        await logHistory(foyId, 'fason', `${d.process} · ${d.firm}: ${d.dir === 'gonder' ? `${fmt(d.qty)} adet gönderildi` : `${fmt(d.qty)} sağlam${d.defect ? `, ${fmt(d.defect)} hatalı` : ''} teslim alındı`} (${FASON_FROM[d.from].toLocaleLowerCase('tr-TR')})${irs ? ' · irsaliye ' + irs : ''}`);
+      });
+      delete S.drafts[px + '-qty']; delete S.drafts[px + '-bad']; delete S.drafts[px + '-irs']; S.saving = false;
+      setMsg(px, d.dir === 'gonder' ? 'Gönderim kaydedildi.' : 'Teslim alma kaydedildi.');
+    } catch (e) { S.saving = false; setMsg(px, e?.code === 'stale' ? e.message : writeErr(e), true); }
+  }
+
+  /** Planlama: prepare föys and order accessories / iron-pack materials per föy. */
+  function viewPlanlama() {
+    if (loading() && !S.foyler.size) return waitBox();
+    const act = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı').sort((a, b) => String(b[1].createdAt || '').localeCompare(String(a[1].createdAt || '')));
+    return el('div', { style: 'display:grid;gap:14px' },
+      el('div', { class: 'row between' }, el('div', {}, el('h1', {}, 'Planlama'), el('p', { class: 'muted small' }, 'Föy hazırlama · aksesuar ve ütü-paket malzeme siparişi')),
+        el('a', { class: 'btn', href: '#yeni' }, '+ Yeni föy hazırla')),
+      el('datalist', { id: 'dl-Ütü-Paket' }, MAT_GROUPS['Ütü-Paket'].map((x) => el('option', { value: x }))),
+      el('datalist', { id: 'dl-firma' }, [...new Set(S.malzSip.map((o) => o.firm).filter(Boolean))].map((x) => el('option', { value: x }))),
+      firmList(),
+      act.length ? act.map(([id, f]) => planCard(id, f)) : el('div', { class: 'panel empty' }, el('p', {}, 'Açık föy yok. Yeni föy hazırlayın.')));
+  }
+  /** Suppliers and what each one supplies, from all orders; open shortage per firm. */
+  function firmList() {
+    const m = new Map();
+    for (const [id] of activeFoys()) for (const o of materialOrders(id)) for (const fm of (o.firms.length ? o.firms : ['Firma belirtilmedi'])) {
+      const r = m.get(norm(fm)) || { firm: fm, mats: new Set(), open: 0 }; r.mats.add(o.material); if (o.missing > 0) r.open++; m.set(norm(fm), r);
+    }
+    if (!m.size) return null;
+    return el('section', { class: 'panel' }, el('h2', {}, 'Firmalar'),
+      el('div', { class: 'scroll' }, el('table', { class: 'qt' }, el('thead', {}, el('tr', {}, el('th', {}, 'Firma'), el('th', {}, 'Malzeme'), el('th', { class: 'n' }, 'Eksik kalem'))),
+        el('tbody', {}, [...m.values()].sort((a, b) => a.firm.localeCompare(b.firm, 'tr')).map((r) => el('tr', {}, el('td', { style: 'white-space:normal' }, r.firm), el('td', { style: 'white-space:normal' }, [...r.mats].join(', ')),
+          el('td', { class: 'n' + (r.open ? ' wrn' : ' ok') }, r.open ? fmt(r.open) : '✓')))))));
+  }
+  function planCard(id, f) {
+    const px = 'm-' + id; const img = imgUrl(f.modelImageUrl); const orders = materialOrders(id);
+    const group = S.drafts[px + '-grp'] || 'Aksesuar';
+    // Aksesuar: the six items are always listed, ordered or not; Ütü-Paket: what was ordered
+    const aks = AKSESUAR.map((name) => { const os = orders.filter((o) => o.group === 'Aksesuar' && norm(o.material) === norm(name)); return { name, os }; });
+    const other = orders.filter((o) => !(o.group === 'Aksesuar' && AKSESUAR.some((n) => norm(n) === norm(o.material))));
+    const orow = (o) => [el('td', { style: 'white-space:normal' }, o.firms.join(', ') || el('span', { class: 'muted' }, '—')), el('td', { class: 'n' }, `${fmt(o.ordered)} ${o.unit}`), el('td', { class: 'n' }, fmt(o.received)),
+      el('td', { class: 'n' + (o.missing ? ' wrn' : ' ok') }, o.missing ? fmt(o.missing) : '✓')];
+    const sel = (key, opts, def) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; render(); } }, opts.map((o) => el('option', { value: o, selected: (S.drafts[key] || def) === o }, o)));
+    return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
+      el('div', { class: 'st-head' }, img ? el('img', { src: img, alt: 'Model' }) : el('span', { class: 'ph', 'aria-hidden': 'true' }, 'MODEL'),
+        el('div', { style: 'min-width:0;flex:1' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')),
+          el('div', { class: 'small muted' }, `Kesilen ${fmt(pipeline(id).orderTotal)} adet`),
+          S.kesimOnay.has(id) ? el('span', { class: 'chip ok', style: 'display:inline-flex;margin-top:6px' }, `✓ Kesime gönderildi · ${fmtTime(S.kesimOnay.get(id).at)}`)
+            : movesOf(id).some((m) => stageOf(m) === 'kesim') ? el('span', { class: 'small muted' }, 'Kesim başlamış')
+            : canWrite() ? el('button', { class: 'btn', id: 'ko-' + id, style: 'margin-top:6px;min-height:40px', disabled: S.saving, onclick: () => sendToCut(id) }, 'Kesime gönder') : null),
+        el('a', { href: '#foy-' + id, class: 'small' }, 'Föyü aç')),
+      el('h3', {}, 'Aksesuar'),
+      el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Aksesuar' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
+        el('tbody', {}, aks.flatMap(({ name, os }) => os.length ? os.map((o) => el('tr', {}, el('td', {}, name), ...orow(o)))
+          : [el('tr', {}, el('td', {}, name), el('td', { colspan: '4', class: 'muted small' }, 'Sipariş verilmedi'))])))),
+      other.length ? [el('h3', {}, 'Ütü-Paket ve diğer'), el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Ütü-Paket' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
+        el('tbody', {}, other.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.material), ...orow(o))))))] : null,
+      canWrite() ? el('div', { class: 'st-form' },
+        field('Grup', sel(px + '-grp', Object.keys(MAT_GROUPS), 'Aksesuar')),
+        group === 'Aksesuar' ? field('Malzeme', sel(px + '-amat', AKSESUAR, AKSESUAR[0]))
+          : field('Malzeme', draftInput(px + '-mat', { list: 'dl-' + group, placeholder: 'örn. Poşet', maxlength: '120' })),
+        field('Firma', draftInput(px + '-firm', { list: 'dl-firma', placeholder: 'Tedarikçi firma', maxlength: '80' })),
+        field('Miktar', draftInput(px + '-qty', { inputmode: 'decimal', placeholder: '0' })),
+        field('Birim', sel(px + '-unit', ['adet', 'm', 'kg', 'top'], 'adet')),
+        el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => saveMatOrder(id, px) }, 'Sipariş ekle')) : null,
+      msgLine(px));
+  }
+  async function sendToCut(foyId) {
+    if (S.saving || S.kesimOnay.has(foyId)) return; S.saving = true; render();
+    try {
+      await S.db.collection('kesimOnay').doc(foyId).set({ at: nowIso(), role: roleName(), uid: S.uid || null });
+      await logHistory(foyId, 'kesime.gonder', 'Föy kesime gönderildi');
+      S.saving = false; setMsg('m-' + foyId, 'Föy kesime gönderildi; Kesimhane ekranında görünür.');
+    } catch (e) { S.saving = false; setMsg('m-' + foyId, writeErr(e), true); }
+  }
+  async function saveMatOrder(foyId, px) {
+    const group = S.drafts[px + '-grp'] || 'Aksesuar', unit = S.drafts[px + '-unit'] || 'adet';
+    const mat = group === 'Aksesuar' ? (S.drafts[px + '-amat'] || AKSESUAR[0]) : String(S.drafts[px + '-mat'] || '').trim();
+    const firm = String(S.drafts[px + '-firm'] || '').trim();
+    if (!mat) return setMsg(px, 'Malzeme adını yazın.', true);
+    if (!firm) return setMsg(px, 'Firma adını yazın.', true);
+    const pa = parseAmount(S.drafts[px + '-qty'], unit); if (pa.error) return setMsg(px, `Miktar ${pa.error}.`, true);
+    if (S.saving) return; S.saving = true; render();
+    try {
+      await S.db.collection('malzemeSiparisleri').doc(rid()).set({ foyId, group, material: mat.slice(0, 120), firm: firm.slice(0, 80), qty: pa.value, unit, at: nowIso(), role: roleName(), uid: S.uid || null });
+      await logHistory(foyId, 'malzeme.siparis', `${group} siparişi: ${fmt(pa.value)} ${unit} ${mat} · ${firm}`);
+      delete S.drafts[px + '-qty']; delete S.drafts[px + '-mat']; S.saving = false; setMsg(px, 'Sipariş kaydedildi.');
+    } catch (e) { S.saving = false; setMsg(px, writeErr(e), true); }
+  }
+
+  /** Depo: per föy only the material balance and one entry line. */
+  function viewDepo() {
+    if (loading() && !S.foyler.size) return waitBox();
+    const act = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı').sort((a, b) => String(a[1].dueDate || '9999').localeCompare(String(b[1].dueDate || '9999')));
+    return el('div', { style: 'display:grid;gap:14px' },
+      el('div', {}, el('h1', {}, 'Stok & Depo'), el('p', { class: 'muted small' }, act.length ? `${act.length} föy · kumaş ve malzeme giriş-çıkışı` : '')),
+      act.length ? act.map(([id, f]) => {
+        const px = 'd-' + id; const img = imgUrl(f.modelImageUrl); const bal = stockBalance(id);
+        const sel = (key, opts, def, labels) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; } }, opts.map((o) => el('option', { value: o, selected: (S.drafts[key] || def) === o }, labels ? labels[o] : o)));
+        return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
+          el('div', { class: 'st-head' }, img ? el('img', { src: img, alt: 'Model' }) : el('span', { class: 'ph', 'aria-hidden': 'true' }, 'MODEL'),
+            el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')), f.fabric ? el('div', { class: 'small muted' }, 'Kumaş: ' + f.fabric) : null)),
+          bal.length ? balanceShort(bal) : el('p', { class: 'muted small' }, 'Henüz giriş yok.'),
+          (() => { const wait = materialOrders(id).filter((o) => o.missing > 0); return wait.length ? el('div', { class: 'notice', role: 'note' }, el('b', {}, 'Planlamadan beklenen: '), wait.map((o) => `${o.material} ${fmt(o.missing)} ${o.unit}`).join(' · ')) : null; })(),
+          canWrite() ? el('div', { class: 'st-form' },
+            field('Tür', sel(px + '-type', ['Giriş', 'Çıkış', 'İade', 'Fire'], 'Giriş', STOCK_LABEL)),
+            field('Malzeme', draftInput(px + '-mat', { placeholder: 'örn. kumaş, etiket' }, f.fabric || '')),
+            field('Miktar', draftInput(px + '-qty', { inputmode: 'decimal', placeholder: '0' })),
+            field('Birim', sel(px + '-unit', ['kg', 'm', 'adet', 'top'], 'kg')),
+            el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => addStock(id, px, px) }, 'Kaydet')) : null,
+          msgLine(px));
+      }) : el('div', { class: 'panel empty' }, el('p', {}, 'Açık föy yok.')));
+  }
+
+  async function saveStation(id, stageKey, color, size, pastal) {
+    const qKey = `k-${id}-q`; const pq = parseQty(S.drafts[qKey]);
+    if (pq.error) return setMsg('st-' + stageKey, `Adet ${pq.error}.`, true);
+    const qty = pq.value;
+    const pre = stationProblem(id, stageKey, color, size, qty); if (pre) return setMsg('st-' + stageKey, pre, true);
+    if (S.saving) return; S.saving = true; render();
+    const mid = S.pendingMoveId || (S.pendingMoveId = rid());
+    try {
+      await withFoyLock(id, async () => {
+        const fresh = await freshMoves(id);
+        if (!fresh.some((m) => m.id === mid)) {
+          const again = stationProblem(id, stageKey, color, size, qty, fresh);
+          if (again) { const e = new Error(again); e.code = 'stale'; throw e; }
+          await S.db.collection('hareketler').doc(mid).set({ foyId: id, stage: stageKey, color: color || null, size: size || null, lot: pastal || null, good: qty, defect: 0, note: '', at: nowIso(), role: roleName(), uid: S.uid || null });
+        }
+        await logHistory(id, 'hareket', `${stageLabel(stageKey)}: ${fmt(qty)} adet${color ? ' · ' + color : ''}${size ? ' · ' + size : ''}${pastal ? ' · ' + pastal : ''}`);
+      });
+      S.pendingMoveId = null; delete S.drafts[qKey]; S.saving = false; setMsg('st-' + stageKey, `${foyTitle(S.foyler.get(id) || {})} · ${S.foyler.get(id)?.modelCode || ''}: ${fmt(qty)} adet kaydedildi.`);
+    } catch (e) { S.saving = false; setMsg('st-' + stageKey, e?.code === 'stale' ? `Kaydedilmedi: bu arada başka bir kayıt girilmiş. ${e.message}` : writeErr(e), true); }
+  }
+
+  // ================================================================ 5. Production update
+  function viewUretim() {
+    if (!canWrite()) return el('div', { class: 'panel empty' }, el('h2', {}, 'Üretim kaydı ekleme yetkiniz yok'), el('p', {}, 'Yönetimden görev isteyin.'));
+    const act = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı');
+    if (!act.length) return el('div', { class: 'panel empty' }, loading() ? 'Yükleniyor…' : 'Üretimde föy yok.');
+    let foyId = S.drafts['u-foy']; if (!foyId || !S.foyler.has(foyId)) foyId = act[0][0];
+    const p = pipeline(foyId);
+    let stage = S.drafts['u-stage'];
+    if (!stage || !STAGES.some((s) => s.key === stage)) stage = (p.stages.find((s) => s.remaining > 0 && s.input > 0) || p.stages[0]).key;
+    const st = p.stages.find((s) => s.key === stage);
+    const colors = [...new Set([...byColor(orderSections(foyId).cut).values()].map((c) => c.color).concat(movesOf(foyId).map((m) => m.color).filter(Boolean)))];
+    const sizes = sizesOf(foyId);
+    const size = sizes.includes(S.drafts['u-size']) ? S.drafts['u-size'] : '';
+    const lotErr = lotProblem(S.drafts['u-lot']);
+    const pg = parseQty(S.drafts['u-good'] ?? '0'), pd = parseQty(S.drafts['u-defect'] ?? '0');
+    const good = pg.value ?? 0, defect = pd.value ?? 0;
+    const color = S.drafts['u-color'] || '';
+    const err = pg.error ? `Sağlam adet ${pg.error}${pg.empty ? '; yoksa 0 yazın' : ''}.` : pd.error ? `Hatalı adet ${pd.error}${pd.empty ? '; yoksa 0 yazın' : ''}.`
+      : lotErr || (good + defect > 0 ? validateMove(foyId, stage, color, good, defect) : null);
+    const sel = (id, opts, cur, onch) => el('select', { id, onchange: (e) => { S.drafts[id] = e.target.value; onch?.(); render(); } }, opts.map(([v, t]) => el('option', { value: v, selected: v === cur }, t)));
+    return el('div', { style: 'display:grid;gap:16px' }, el('h1', {}, 'Üretim kaydı'),
+      el('section', { class: 'panel' },
+        el('div', { class: 'form' },
+          field('Föy', sel('u-foy', act.map(([id, f]) => [id, `${foyTitle(f)} · ${f.modelCode || ''}`]), foyId, () => { delete S.drafts['u-stage']; delete S.drafts['u-color']; })),
+          field('Aşama', sel('u-stage', STAGES.map((s) => [s.key, s.label]), stage)),
+          field('Renk (isteğe bağlı)', sel('u-color', [['', 'Tüm renkler'], ...colors.map((c) => [c, c])], color)),
+          field('Beden (isteğe bağlı)', sel('u-size', [['', 'Belirtilmemiş'], ...sizes.map((z) => [z, z])], size)),
+          field('Lot / pastal no (isteğe bağlı)', draftInput('u-lot', { placeholder: 'örn. L-12', maxlength: '40', onupdate: () => render() }))),
+        el('div', { class: 'steps' }, [['Planlanan', st.input], ['Tamamlanan', st.good], ['Hatalı', st.defect], ['Kalan', st.remaining]].map(([k, v]) => el('div', { class: 'step' }, el('span', { class: 'label' }, k), el('b', {}, fmt(v))))),
+        color && st.colorKnown && st.colors.get(norm(color)) ? el('p', { class: 'small muted' }, (() => { const c = st.colors.get(norm(color)); return `${c.color}: gelen ${fmt(c.input)}, tamamlanan ${fmt(c.good)}, hatalı ${fmt(c.defect)}, kalan ${fmt(c.input - c.good - c.defect)}`; })()) : null,
+        color && !st.colorKnown ? el('p', { class: 'small muted' }, 'Bu aşamada renk bazında kontrol yapılamıyor (önceki kayıtlarda renk yok); toplam kontrol edilir.') : null,
+        el('div', { class: 'form' },
+          field('Sağlam adet', draftInput('u-good', { inputmode: 'numeric', onupdate: () => render() }, '0')),
+          field('Hatalı adet', draftInput('u-defect', { inputmode: 'numeric', onupdate: () => render() }, '0')),
+          field('Not', draftInput('u-note', { placeholder: 'isteğe bağlı' }))),
+        err ? el('div', { class: 'status-line bad', role: 'alert' }, err) : null,
+        el('div', { class: 'row' }, el('button', { class: 'btn', id: 'u-save', disabled: !!err || S.saving || !(good + defect > 0), onclick: () => saveMove(foyId, stage, color, size) }, S.saving ? 'Kaydediliyor…' : 'Kaydet'), msgLine('move')),
+        el('p', { class: 'small muted' }, `Kayıt "${roleName()}" rolüyle ve zaman damgasıyla tutulur. Kaydetmeden hemen önce föyün güncel kayıtları yeniden okunur ve adetler tekrar kontrol edilir. Beden ve lot bilgi amaçlıdır; adet kontrolü renk ve toplam düzeyindedir. Yanlış kayıt silinmez; yönetici föy sayfasından gerekçeli iptal kaydı oluşturur.`)));
+  }
+  /** Sizes known for a föy: the order's size list plus sizes written on its lines. */
+  function sizesOf(foyId) {
+    const { sizes, sections } = orderOf(foyId);
+    return [...new Set([...arr(sizes).map((z) => z.size), ...sections.flatMap((s) => arr(s.lines).map((l) => l.size))].filter((z) => typeof z === 'string' && z.trim()))];
+  }
+  const lotProblem = (v) => { const t = String(v ?? '').trim(); return !t || /^[\p{L}\p{N} ._\/-]{1,40}$/u.test(t) ? null : 'Lot no en fazla 40 karakter olabilir; harf, rakam, boşluk ve . _ / - kullanın.'; };
+
+  async function saveMove(foyId, stage, color, size) {
+    const pg = parseQty(S.drafts['u-good'] ?? '0'), pd = parseQty(S.drafts['u-defect'] ?? '0');
+    if (pg.error || pd.error) return setMsg('move', 'Adetleri kontrol edin.', true);
+    const lot = String(S.drafts['u-lot'] || '').trim();
+    const lotErr = lotProblem(lot); if (lotErr) return setMsg('move', lotErr, true);
+    const good = pg.value, defect = pd.value;
+    const err = validateMove(foyId, stage, color, good, defect); if (err) return setMsg('move', err, true);
+    if (S.saving) return; S.saving = true; render();
+    const id = S.pendingMoveId || (S.pendingMoveId = rid()); // same id if the button is pressed twice: no double count
+    try {
+      await withFoyLock(foyId, async () => {
+        const fresh = await freshMoves(foyId);
+        if (!fresh.some((m) => m.id === id)) { // an earlier attempt may already have written it
+          const again = validateMove(foyId, stage, color, good, defect, fresh);
+          if (again) { const e = new Error(again); e.code = 'stale'; throw e; }
+          await S.db.collection('hareketler').doc(id).set({ foyId, stage, color: color || null, size: size || null, lot: lot || null, good, defect, note: String(S.drafts['u-note'] || '').trim().slice(0, 300), at: nowIso(), role: roleName(), uid: S.uid || null });
+        }
+        await logHistory(foyId, 'hareket', `${stageLabel(stage)}: ${fmt(good)} sağlam, ${fmt(defect)} hatalı${color ? ' · ' + color : ''}${size ? ' · ' + size : ''}${lot ? ' · lot ' + lot : ''}`);
+      });
+      S.pendingMoveId = null; delete S.drafts['u-good']; delete S.drafts['u-defect']; delete S.drafts['u-note']; delete S.drafts['u-lot'];
+      S.saving = false; setMsg('move', 'Kaydedildi.');
+    } catch (e) { S.saving = false; setMsg('move', e?.code === 'stale' ? `Kaydedilmedi: bu arada başka bir kayıt girilmiş. ${e.message}` : writeErr(e), true); }
+  }
+
+  // ================================================================ boot
+  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  window.addEventListener('resize', () => { const bar = document.querySelector('.bar'); if (bar) document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px'); });
+  render();
+  (async () => {
+    const timer = setTimeout(() => { if (loading()) { S.slow = true; render(); } }, 10000);
+    const c = await window.ERDEM_READY; S.rt = c;
+    if (!c || c.failed) { clearTimeout(timer); S.error = c && c.failed === 'config' ? 'Uygulama henüz kurulmadı: config.js içindeki Firebase bilgileri eksik.' : 'Uygulama yüklenemedi. İnternet bağlantınızı kontrol edip sayfayı yenileyin.'; render(); return; }
+    if (!c.signedIn) { clearTimeout(timer); S.needLogin = true; render(); return; }
+    document.getElementById('foot').replaceChildren(el('button', { class: 'btn ghost', id: 'logout', style: 'min-height:34px', onclick: async () => { await c.signOut(); location.reload(); } }, 'Çıkış yap'));
+    const [db, user, assets, sample, downloads] = await Promise.all(['db', 'user', 'assets', 'sample', 'downloads'].map((n) => (c?.use ? c.use(n).catch(() => null) : null)));
+    S.downloads = downloads;
+    if (!db) { clearTimeout(timer); S.error = 'Devam etmek için Google hesabınızla giriş yapın.'; render(); return; }
+    S.db = db; S.user = user; S.assets = assets; S.sample = sample;
+    try { S.uid = user ? await user.id() : null; } catch { S.uid = null; }
+    try { S.canWrite = user ? await user.can('data.write') : null; } catch { S.canWrite = null; }
+    try { S.canEdit = user ? !!(await user.canEdit()) : false; } catch { S.canEdit = false; }
+    try { const lim = sample ? await sample.limits() : null; S.imagesOk = !!lim?.images; } catch { S.imagesOk = false; }
+    const fail = (e) => { clearTimeout(timer); S.error = e?.code === 'revoked' ? 'Bu sayfaya erişiminiz değişti.' : 'Kayıtlara ulaşılamıyor.'; render(); };
+    const sub = (name, apply) => db.collection(name).onSnapshot((snap) => {
+      apply(snap.docs.filter((x) => x.exists).map((x) => ({ id: x.id, ...(x.data() || {}) })));
+      if (!snap.metadata.fromCache) S.loaded[name] = true;
+      if (!loading()) { clearTimeout(timer); S.slow = false; }
+      render();
+    }, fail);
+    const startData = () => { if (S.dataStarted) return; S.dataStarted = true;
+    sub('foyler', (rows) => { S.foyler = new Map(rows.map(({ id, ...d }) => [id, d])); });
+    sub('siparisler', (rows) => { S.siparisler = new Map(rows.map(({ id, ...d }) => [id, d])); });
+    sub('hareketler', (rows) => { S.hareketler = rows; });
+    sub('stok', (rows) => { S.stok = rows; });
+    sub('malzemeSiparisleri', (rows) => { S.malzSip = rows.sort((a, b) => String(a.at).localeCompare(String(b.at))); });
+    sub('sevkler', (rows) => { S.sevkler = rows.sort((a, b) => String(a.at).localeCompare(String(b.at))); });
+    sub('kesimOnay', (rows) => { S.kesimOnay = new Map(rows.map(({ id, ...d }) => [id, d])); });
+    sub('hatalar', (rows) => { S.hatalar = rows.sort((a, b) => String(a.at).localeCompare(String(b.at))); });
+    sub('gecmis', (rows) => { S.gecmis = rows.sort((a, b) => String(b.at).localeCompare(String(a.at))); });
+    };
+    if (S.canEdit) startData();
+    if (S.uid) db.doc('roller/' + S.uid).onSnapshot((snap) => {
+      const r = snap.exists ? snap.data()?.role : null; const rr = LEGACY_ROLE[r] || r; S.role = ROLES.includes(rr) ? rr : null; S.roleLoaded = true;
+      if (S.role) startData();
+      if (S.role === 'Yönetim' && !S.canEdit) { location.reload(); return; }
+      // someone without a role leaves a request for Yönetim (once per visit)
+      if (!S.role && !S.canEdit && S.canWrite !== false && !S.requested) {
+        S.requested = true;
+        db.doc('rolTalepleri/' + S.uid).get().then((d) => { if (d.exists) { S.myRequest = d.data(); render(); } else db.collection('rolTalepleri').doc(S.uid).set({ at: nowIso() }).catch(() => {}); }).catch(() => {});
+      }
+      render();
+    }, () => { S.roleLoaded = true; render(); });
+    if (S.canEdit) {
+      db.collection('roller').onSnapshot((snap) => { S.roller = new Map(snap.docs.filter((x) => x.exists).map((x) => [x.id, x.data() || {}])); render(); }, () => {});
+      db.collection('rolTalepleri').onSnapshot((snap) => { S.talepler = new Map(snap.docs.filter((x) => x.exists).map((x) => [x.id, x.data() || {}])); render(); }, () => {});
+    }
+  })();
+})();
+</script>
+</body>
+</html>
