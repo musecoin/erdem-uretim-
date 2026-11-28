@@ -1,6 +1,6 @@
 rules_version = '2';
 // Erdem Tekstil Üretim Paneli — kim neyi görür, kim neyi yazar.
-// SAHİP: aşağıdaki e-posta adresi her zaman Yönetim yetkisine sahiptir (config.js'teki sahipEposta ile aynı olmalı).
+// SAHİP: aşağıdaki e-posta adresi her zaman Yönetim yetkisine sahiptir. Bu adres yalnız Firebase konsolundaki kurallarda durur.
 service cloud.firestore {
   match /databases/{database}/documents {
 

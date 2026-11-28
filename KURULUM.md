@@ -20,7 +20,6 @@ Uygulama ücretsiz servislerle çalışır:
 5. **Web uygulamasını ekleyin:** Proje ayarları (dişli) › Genel › Uygulamalarınız › Web simgesi (`</>`).
    - Bir takma ad verip Kaydet'e basın.
    - Görünen `firebaseConfig` bilgilerini (`apiKey`, `authDomain`, `projectId`, `appId`) `config.js` dosyasına yazın.
-   - `sahipEposta` alanına da 4. adımdaki adresinizi yazın.
 6. **Adresi yetkilendirin:** Authentication › Ayarlar › Yetkili alan adları › Alan adı ekle.
    - Uygulamanın adresini girin, örneğin `kullaniciadi.github.io`.
 

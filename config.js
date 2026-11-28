@@ -1,12 +1,12 @@
-// Firebase projenizin bilgileri. Firebase konsolu › Proje ayarları › Genel › "Web uygulamanız" bölümündeki
-// firebaseConfig değerlerini buraya yazın. Bu bilgiler gizli değildir; güvenliği firestore.rules sağlar.
+// Firebase projesinin bilgileri (Firebase konsolu › Proje ayarları › Genel › Uygulamalarınız).
+// Bu bilgiler gizli değildir; kayıtları kimin görüp yazabileceğini Firestore güvenlik kuralları belirler.
 window.ERDEM_CONFIG = {
   firebase: {
-    apiKey: 'BURAYA_API_KEY',
-    authDomain: 'PROJE.firebaseapp.com',
-    projectId: 'PROJE',
-    appId: 'BURAYA_APP_ID',
+    apiKey: 'AIzaSyDCfZDb6FqpHz7QEJa8_5uhMWYppbijLKo',
+    authDomain: 'erdem-uretim.firebaseapp.com',
+    projectId: 'erdem-uretim',
+    storageBucket: 'erdem-uretim.firebasestorage.app',
+    messagingSenderId: '48879502970',
+    appId: '1:48879502970:web:ebf16ce341f9ea3bbb9dc3',
   },
-  // Uygulamanın sahibi (her zaman Yönetim yetkisi olur). firestore.rules içindeki adresle aynı olmalı.
-  sahipEposta: 'sahip@ornek.com',
 };

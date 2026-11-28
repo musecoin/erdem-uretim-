@@ -11,7 +11,6 @@ export function makeRuntime(fb, cfg) {
     fs = fb.initializeFirestore(app, { localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
   } catch { fs = fb.getFirestore(app); }
 
-  const owner = String(cfg.sahipEposta || '').trim().toLowerCase();
 
   // Firebase hata kodlarını sayfanın beklediği kodlara çevir
   const mapErr = (e) => {
@@ -129,12 +128,14 @@ export function makeRuntime(fb, cfg) {
   // Giriş durumu: ilk bildirim gelene kadar bekle
   const authReady = new Promise((res) => { const off = fb.onAuthStateChanged(auth, (u) => { off(); res(u); }); });
   let roleOfMe = null; // sayfanın ilk açılışında okunan rol
-  const isOwner = (u) => !!(u && owner && String(u.email || '').toLowerCase() === owner && u.emailVerified !== false);
+  // Yönetim yetkisi: sahibin e-postası yalnız güvenlik kurallarında durur (kod herkese açık).
+  // Görev taleplerinin listesini yalnız Yönetim okuyabildiği için, bu okuma başarılıysa kişi Yönetim'dir.
+  let admin = false;
 
   const user = {
     id: async () => (auth.currentUser ? auth.currentUser.uid : null),
     can: async () => !!auth.currentUser,
-    canEdit: async () => isOwner(auth.currentUser) || roleOfMe === 'Yönetim',
+    canEdit: async () => admin || roleOfMe === 'Yönetim',
   };
 
   // Fotoğraflar: küçültülüp ayrı 'resimler' koleksiyonuna yazılır, kayıtta "resim:<id>" olarak tutulur.
@@ -178,6 +179,7 @@ export function makeRuntime(fb, cfg) {
       runtime.email = u ? u.email : null;
       if (u) {
         try { const s = await fb.getDoc(fb.doc(fs, 'roller/' + u.uid)); roleOfMe = s.exists() ? (s.data() || {}).role || null : null; } catch { roleOfMe = null; }
+        try { await fb.getDocsFromServer(fb.query(fb.collection(fs, 'rolTalepleri'), fb.limit(1))); admin = true; } catch { admin = false; }
       }
       return runtime;
     },
