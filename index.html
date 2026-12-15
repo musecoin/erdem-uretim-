@@ -975,6 +975,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   const stageState = (s) => (!s.count ? 'Bekliyor' : s.remaining < 0 ? 'Aşım' : s.input > 0 && s.remaining === 0 ? 'Tamamlandı' : 'Devam ediyor');
 
   function viewFoy(id) {
+    if (S.editFoy && S.editFoy.editOf === id && S.foyler.has(id)) return viewEditFoy(id);
     const f = S.foyler.get(id);
     const back = el('a', { href: '#foyler', class: 'small' }, S.role === 'Planlama' ? '← Planlama' : '← Föyler');
     if (!f) return el('div', { style: 'display:grid;gap:12px' }, back, loading() ? waitBox() : el('div', { class: 'panel empty' }, el('p', {}, 'Bu föy bulunamadı.')));
@@ -1046,6 +1047,8 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
 
   // ---- reason-required cancel for stock, material orders and fason records (never deleted: a minus record is added)
   const canCancel = () => canWrite() && (S.canEdit || S.role === 'Yönetim');
+  // Planlama kendi girdiği malzeme siparişlerini de iptal edebilir
+  const canCancelKind = (kind) => canCancel() || (canWrite() && kind === 'malzeme' && S.role === 'Planlama');
   const REC = {
     stok: { col: 'stok', title: 'Stok hareketi', rows: (id) => S.stok.filter((x) => x.foyId === id), set: (id, rows) => { S.stok = [...S.stok.filter((x) => x.foyId !== id), ...rows]; },
       what: (x) => `${x.type}: ${fmt(Math.abs(Number(x.qty)))} ${x.unit} ${x.material}`,
@@ -1126,14 +1129,14 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const cancelled = (x) => rows.some((r) => r.reverses === x.id);
     const target = typeof S.cancelFor === 'string' && S.cancelFor.startsWith(kind + ':') ? rows.find((x) => kind + ':' + x.id === S.cancelFor) : null;
     const table = el('div', { class: 'scroll' }, el('table', { 'aria-label': REC[kind].title },
-      el('thead', {}, el('tr', {}, el('th', {}, 'Zaman'), cols.map(([h, , c]) => el('th', { class: c || null }, h)), el('th', {}, 'Rol'), el('th', {}, 'Durum'), canCancel() ? el('th') : null)),
+      el('thead', {}, el('tr', {}, el('th', {}, 'Zaman'), cols.map(([h, , c]) => el('th', { class: c || null }, h)), el('th', {}, 'Rol'), el('th', {}, 'Durum'), canCancelKind(kind) ? el('th') : null)),
       el('tbody', {}, rows.map((x) => el('tr', { class: x.reverses || cancelled(x) ? 'void' : null }, el('td', { class: 'num' }, fmtTime(x.at)),
         cols.map(([, fn, c]) => el('td', { class: c || null, style: c ? null : 'white-space:normal' }, fn(x))), el('td', {}, x.role || '—'),
         el('td', { style: 'white-space:normal;min-width:120px' }, x.reverses ? `İptal kaydı${x.reason ? ' · gerekçe: ' + x.reason : ''}` : cancelled(x) ? el('span', { class: 'pill err' }, 'iptal edildi') : ''),
-        canCancel() ? el('td', {}, !x.reverses && !cancelled(x) ? el('button', { class: 'btn ghost', id: `x-${kind}-${x.id}`, style: 'min-height:32px;padding:0 10px', 'aria-label': `${REC[kind].what(x)} kaydını iptal et`,
+        canCancelKind(kind) ? el('td', {}, !x.reverses && !cancelled(x) ? el('button', { class: 'btn ghost', id: `x-${kind}-${x.id}`, style: 'min-height:32px;padding:0 10px', 'aria-label': `${REC[kind].what(x)} kaydını iptal et`,
           onclick: () => { S.cancelFor = kind + ':' + x.id; S.msg['cancel-' + kind] = null; render(); } }, 'İptal et') : null) : null)))));
     let form = null;
-    if (target && canCancel()) {
+    if (target && canCancelKind(kind)) {
       const prob = recProblem(kind, target, REC[kind].rows(id));
       const reason = String(S.drafts['c-reason'] || '').trim();
       form = el('div', { class: 'cancel-box', role: 'group', 'aria-label': 'Kayıt iptali' }, el('h3', {}, `${REC[kind].title} iptali`),
@@ -1148,7 +1151,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   }
   async function cancelRecord(kind, x) {
     const mk = 'cancel-' + kind; const R = REC[kind];
-    if (!canCancel()) return setMsg(mk, 'Kayıt iptali yalnız Yönetim tarafından yapılır.', true);
+    if (!canCancelKind(kind)) return setMsg(mk, 'Bu kaydı iptal etme yetkiniz yok.', true);
     const reason = String(S.drafts['c-reason'] || '').trim().slice(0, 300);
     if (reason.length < 5) return setMsg(mk, 'İptal gerekçesi yazın (en az 5 karakter).', true);
     if (S.saving) return; S.saving = true; render();
@@ -1186,7 +1189,11 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     else if (cur === 'gecmis') body = el('div', { style: 'display:grid;gap:12px' }, historyList(hist.slice(0, 50), false),
       canWrite() ? el('div', { style: 'display:grid;gap:8px' }, field('Ekip notu ekle', draftInput('n-text', { tag: 'textarea', rows: '2', placeholder: 'örn. kumaş eksik geldi, kesim yarın' })),
         el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => addNote(id) }, 'Notu kaydet'), msgLine('note'))) : null);
-    else body = el('div', { style: 'display:grid;gap:16px' }, colorFixPanel(id),
+    else body = el('div', { style: 'display:grid;gap:16px' },
+      S.siparisler.has(id) && canWrite() ? el('div', { style: 'display:grid;gap:8px' }, el('h3', {}, 'Föyü düzelt'),
+        el('p', { class: 'muted small' }, 'Parti no, model, tarihler, bedenler, renk ve adet tabloları. Kayıt girilmiş renk ve beden föyden çıkarılamaz.'),
+        el('div', { class: 'row' }, el('button', { class: 'btn', id: 'fe-open', onclick: () => { S.editFoy = draftFromFoy(id); clearSectionDrafts(true); window.scrollTo(0, 0); render(); } }, 'Föy bilgilerini ve tablolarını düzelt'))) : null,
+      colorFixPanel(id),
       S.canEdit ? el('div', { style: 'display:grid;gap:12px' }, el('h3', {}, 'Termin ve arşiv'),
         el('div', { class: 'form' }, field('Termin', draftInput('a-due', { type: 'date' }, f.dueDate || ''))),
         el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => saveDue(id) }, 'Termini kaydet'),
@@ -1328,6 +1335,63 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       S.saving = false; setMsg('rc', 'Renkler kaydedildi: ' + txt);
     } catch (e) { S.saving = false; setMsg('rc', writeErr(e), true); }
   }
+  // ---- föyü düzelt: yeni föy formu, mevcut föyün bilgileriyle açılır
+  function draftFromFoy(id) {
+    const f = S.foyler.get(id) || {}, o = orderOf(id), d = blankDraft();
+    for (const k of Object.keys(d.head)) d.head[k] = f[k] == null ? '' : String(f[k]);
+    d.notes = arr(f.notes).join('\n'); d.decorations = arr(f.decorations).join(', '); d.measurements = arr(f.measurements);
+    d.sizes = arr(o.sizes).map((z) => ({ size: z.size, ratio: z.ratio == null ? '' : String(z.ratio) }));
+    d.sections = o.sections.map((sec) => ({ title: sec.title || 'Kesim adetleri', kind: sec.kind || 'cut', printedTotal: sec.printedTotal == null ? '' : String(sec.printedTotal),
+      lines: arr(sec.lines).map((l) => ({ color: l.color || '', size: l.size || '', quantity: l.quantity == null ? '' : String(l.quantity), flag: false })) }));
+    if (!d.sections.length) d.sections = blankDraft().sections;
+    d.editOf = id;
+    return d;
+  }
+  function viewEditFoy(id) {
+    const f = S.foyler.get(id);
+    return el('div', { style: 'display:grid;gap:16px' }, el('h1', {}, 'Föyü düzelt · ' + foyTitle(f)),
+      el('p', { class: 'muted small' }, 'Yanlış girilen bilgiyi düzeltip kaydedin. Kesim, dikim veya fason kaydı girilmiş renk ve beden föyden çıkarılamaz; değişiklik föyün geçmişine yazılır.'),
+      reviewForm(S.editFoy));
+  }
+  const HEAD_LABEL = { partyNo: 'Parti no', modelCode: 'Model no', modelName: 'Model adı', customer: 'Müşteri', productType: 'Ürün', fabric: 'Kumaş', composition: 'Kompozisyon', labelBrand: 'Etiket', cuttingDate: 'Kesim tarihi', dueDate: 'Termin', workshop: 'Atölye' };
+  async function saveEditFoy() {
+    const d = S.editFoy; if (!d || !d.editOf || draftProblems(d).length || S.saving) return;
+    const id = d.editOf, f = S.foyler.get(id) || {}, o = S.siparisler.get(id) || {};
+    S.saving = true; S.msg.new = null; render();
+    try {
+      const moves = await freshMoves(id);
+      const live = moves.filter((m) => !m.reverses && !moves.some((x) => x.reverses === m.id));
+      const sections = d.sections.map((x) => ({
+        title: x.title.trim(), kind: x.kind, printedTotal: String(x.printedTotal).trim() ? parseQty(x.printedTotal).value : null,
+        lines: x.lines.filter((l) => l.color.trim()).map((l) => ({ color: l.color.trim(), size: l.size.trim() || null, quantity: parseQty(l.quantity).value })),
+      })).filter((x) => x.lines.length);
+      const sizes = d.sizes.map((z) => ({ size: z.size, ratio: z.ratio === '' ? null : Number(z.ratio) }));
+      const newColors = new Set(sections.flatMap((x) => x.lines.map((l) => norm(l.color))));
+      const newSizes = new Set([...sizes.map((z) => norm(z.size)), ...sections.flatMap((x) => x.lines.map((l) => norm(l.size || '')))].filter(Boolean));
+      const usedC = new Map(), usedZ = new Map();
+      for (const m of live) { if (m.color) usedC.set(norm(m.color), m.color); if (m.size) usedZ.set(norm(m.size), m.size); }
+      for (const x of S.sevkler.filter((y) => y.foyId === id)) if (x.color) usedC.set(norm(x.color), x.color);
+      const lostC = [...usedC].filter(([k]) => !newColors.has(k)).map(([, v]) => v);
+      const lostZ = [...usedZ].filter(([k]) => !newSizes.has(k)).map(([, v]) => v);
+      if (lostC.length || lostZ.length) {
+        S.saving = false;
+        return setMsg('new', `${[...lostC, ...lostZ].join(', ')} için üretim kaydı girilmiş; föyden çıkarılamaz veya adı değiştirilemez. Önce o kayıt iptal edilmelidir.`, true);
+      }
+      const h = Object.fromEntries(Object.entries(d.head).map(([k, v]) => [k, String(v).trim() || null]));
+      const changes = Object.entries(HEAD_LABEL).filter(([k]) => (h[k] || null) !== (f[k] == null ? null : String(f[k]))).map(([k, label]) => `${label}: ${f[k] || 'boş'} → ${h[k] || 'boş'}`);
+      const notes = d.notes.split('\n').map((x) => x.trim()).filter(Boolean), decorations = d.decorations.split(',').map((x) => x.trim()).filter(Boolean);
+      if (JSON.stringify(sizes) !== JSON.stringify(arr(o.sizes).map((z) => ({ size: z.size, ratio: z.ratio == null ? null : Number(z.ratio) })))) changes.push('bedenler');
+      if (JSON.stringify(sections) !== JSON.stringify(arr(o.sections).map((x) => ({ title: x.title, kind: x.kind, printedTotal: x.printedTotal ?? null, lines: arr(x.lines).map((l) => ({ color: l.color, size: l.size || null, quantity: l.quantity })) })))) changes.push('renk ve adet tabloları');
+      if (JSON.stringify(notes) !== JSON.stringify(arr(f.notes)) || JSON.stringify(decorations) !== JSON.stringify(arr(f.decorations))) changes.push('notlar');
+      if (!changes.length) { S.saving = false; return setMsg('new', 'Değişiklik yok.'); }
+      const at = nowIso();
+      await S.db.doc('siparisler/' + id).update({ sections, sizes, updatedAt: at });
+      await S.db.doc('foyler/' + id).update({ ...h, notes, decorations, sizes, updatedAt: at, updatedRole: roleName() });
+      await logHistory(id, 'foy.duzelt', 'Föy düzeltildi: ' + changes.join('; '));
+      S.editFoy = null; clearSectionDrafts(true); S.saving = false; S.foyTab = 'gecmis';
+      setMsg('admin', 'Föy düzeltildi.'); render();
+    } catch (e) { S.saving = false; setMsg('new', writeErr(e), true); }
+  }
   async function saveDue(foyId) {
     const f = S.foyler.get(foyId); const v = S.drafts['a-due'] ?? f.dueDate ?? '';
     if (v && !isValidDate(v)) return setMsg('admin', 'Geçerli bir tarih seçin.', true);
@@ -1456,19 +1520,19 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         el('p', { class: 'small muted' }, 'Hesaplar yalnız "Kesim planı" türündeki tablodan yapılır. Föyde istenen adet de yazıyorsa "İstenen" olarak girebilirsiniz; bilgi olarak saklanır, hesaba katılmaz. Beden boş bırakılırsa adet bedenlere orana göre dağıtılır.'), ...sectionsEl),
       d.modelUrl ? el('section', { class: 'panel' }, el('h2', {}, 'Model görseli'), el('div', { class: 'media' }, el('img', { src: d.modelUrl, alt: 'Föyden kesilen model çizimi' }),
         el('label', { class: 'row', style: 'align-self:start' }, el('input', { type: 'checkbox', id: 'nf-usemodel', checked: d.useModel, onchange: (e) => { d.useModel = e.target.checked; } }), 'Bu görseli model görseli olarak kaydet'))) : null,
-      findDupe(d.head) ? el('section', { class: 'panel' }, el('h2', {}, 'Aynı parti ve model kayıtlı'),
-        el('p', { class: 'small' }, `${foyTitle(findDupe(d.head)[1])} zaten var. Bu yeni föy ayrı bir sipariş veya revizyonsa işaretleyin; değilse kaydetmeyin.`),
+      findDupe(d.head, d.editOf) ? el('section', { class: 'panel' }, el('h2', {}, 'Aynı parti ve model kayıtlı'),
+        el('p', { class: 'small' }, `${foyTitle(findDupe(d.head, d.editOf)[1])} zaten var. Bu yeni föy ayrı bir sipariş veya revizyonsa işaretleyin; değilse kaydetmeyin.`),
         el('label', { class: 'row' }, el('input', { type: 'checkbox', id: 'nf-rev', checked: !!d.revision, onchange: (e) => { d.revision = e.target.checked; render(); } }), 'Bu föy ayrı bir sipariş veya revizyon'),
         d.revision ? field('Açıklama (isteğe bağlı)', draftInput('nf-revnote', { placeholder: 'örn. ek sipariş, renk değişikliği', onupdate: (v) => { d.revisionNote = v; } }, d.revisionNote || '')) : null) : null,
       el('section', { class: 'panel' }, el('h2', {}, '4 · Kaydet'),
         problems.length ? el('ul', { class: 'issues' }, problems.map((t) => el('li', { class: 'warn' }, t))) : el('p', { class: 'ok' }, 'Kayda hazır.'),
-        el('div', { class: 'row' }, el('button', { class: 'btn', id: 'nf-save', disabled: problems.length > 0 || S.saving, onclick: saveNewFoy }, S.saving ? 'Kaydediliyor…' : 'Föyü kaydet'),
+        el('div', { class: 'row' }, el('button', { class: 'btn', id: 'nf-save', disabled: problems.length > 0 || S.saving, onclick: d.editOf ? saveEditFoy : saveNewFoy }, S.saving ? 'Kaydediliyor…' : d.editOf ? 'Düzeltmeyi kaydet' : 'Föyü kaydet'),
           d.imageFailed && !S.saving ? el('button', { class: 'btn ghost', onclick: () => { d.skipImages = true; saveNewFoy(); } }, 'Görselsiz kaydet') : null,
-          el('button', { class: 'btn ghost', onclick: () => { S.newFoy = null; S.photo = null; S.photoUrl = null; S.ai.msg = ''; clearSectionDrafts(true); render(); } }, 'Vazgeç'), msgLine('new'))));
+          el('button', { class: 'btn ghost', onclick: () => { if (d.editOf) { S.editFoy = null; clearSectionDrafts(true); render(); return; } S.newFoy = null; S.photo = null; S.photoUrl = null; S.ai.msg = ''; clearSectionDrafts(true); render(); } }, 'Vazgeç'), msgLine('new'))));
   }
   function clearSectionDrafts(all) { for (const k of Object.keys(S.drafts)) if (all ? k.startsWith('nf-') : /^nf-s\d/.test(k)) delete S.drafts[k]; }
 
-  const findDupe = (h) => (h.partyNo || h.modelCode) ? [...S.foyler].find(([, o]) => !o.archived && norm(o.partyNo) === norm(h.partyNo) && norm(o.modelCode) === norm(h.modelCode)) : null;
+  const findDupe = (h, ex) => (h.partyNo || h.modelCode) ? [...S.foyler].find(([fid, o]) => fid !== ex && !o.archived && norm(o.partyNo) === norm(h.partyNo) && norm(o.modelCode) === norm(h.modelCode)) : null;
   function draftProblems(d) {
     const p = [];
     if (!d.head.partyNo.trim() && !d.head.modelCode.trim()) p.push('Parti no veya model no girin.');
@@ -1489,7 +1553,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     }
     if (!orderLines) p.push('En az bir "Kesim planı" tablosunda renk ve adet satırı girin (istenen adet hesaba katılmaz).');
     for (const z of d.sizes) if (!z.size) p.push('Beden adı boş olamaz.'); else if (z.ratio !== '' && !/^\d+$/.test(String(z.ratio))) p.push(`Beden oranı tam sayı olmalı (${z.size}).`);
-    const dupe = findDupe(d.head);
+    const dupe = findDupe(d.head, d.editOf);
     if (dupe && !d.revision) p.push(`Bu parti ve model zaten kayıtlı (${foyTitle(dupe[1])}). Ayrı bir sipariş veya revizyonsa aşağıda işaretleyin.`);
     return [...new Set(p)];
   }
