@@ -1173,7 +1173,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const moves = movesOf(id).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const stokRows = S.stok.filter((x) => x.foyId === id).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const hist = S.gecmis.filter((g) => g.foyId === id);
-    const tabs = [['hareketler', 'Hareketler', moves.length], ['fason', 'Fason', REC.fason.rows(id).length], ['stok', 'Malzeme', stokRows.length + REC.malzeme.rows(id).length], ['gecmis', 'Geçmiş', hist.length], S.canEdit ? ['duzenle', 'Düzenle'] : null].filter(Boolean);
+    const tabs = [['hareketler', 'Hareketler', moves.length], ['fason', 'Fason', REC.fason.rows(id).length], ['stok', 'Malzeme', stokRows.length + REC.malzeme.rows(id).length], ['gecmis', 'Geçmiş', hist.length], S.canEdit || S.role === 'Planlama' ? ['duzenle', 'Düzenle'] : null].filter(Boolean);
     const cur = tabs.some(([k]) => k === S.foyTab) ? S.foyTab : 'hareketler';
     const bar = el('div', { class: 'ftabs', role: 'tablist', 'aria-label': 'Föy işlemleri' }, tabs.map(([k, label, n]) => el('button', { role: 'tab', id: 'tab-' + k, 'aria-selected': String(k === cur), 'aria-controls': 'tp-' + k,
       onclick: () => { S.foyTab = k; render(); } }, label, n != null ? el('span', { class: 'n' }, n) : null)));
@@ -1186,11 +1186,12 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     else if (cur === 'gecmis') body = el('div', { style: 'display:grid;gap:12px' }, historyList(hist.slice(0, 50), false),
       canWrite() ? el('div', { style: 'display:grid;gap:8px' }, field('Ekip notu ekle', draftInput('n-text', { tag: 'textarea', rows: '2', placeholder: 'örn. kumaş eksik geldi, kesim yarın' })),
         el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => addNote(id) }, 'Notu kaydet'), msgLine('note'))) : null);
-    else body = el('div', { style: 'display:grid;gap:12px' },
-      el('div', { class: 'form' }, field('Termin', draftInput('a-due', { type: 'date' }, f.dueDate || ''))),
-      el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => saveDue(id) }, 'Termini kaydet'),
-        el('button', { class: 'btn danger', onclick: () => toggleArchive(id) }, f.archived ? 'Arşivden çıkar' : 'Arşivle'), msgLine('admin')),
-      el('p', { class: 'muted small' }, 'Föyler silinmez; arşivlenen föy listede "Arşiv" süzgecinde kalır.'));
+    else body = el('div', { style: 'display:grid;gap:16px' }, colorFixPanel(id),
+      S.canEdit ? el('div', { style: 'display:grid;gap:12px' }, el('h3', {}, 'Termin ve arşiv'),
+        el('div', { class: 'form' }, field('Termin', draftInput('a-due', { type: 'date' }, f.dueDate || ''))),
+        el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => saveDue(id) }, 'Termini kaydet'),
+          el('button', { class: 'btn danger', onclick: () => toggleArchive(id) }, f.archived ? 'Arşivden çıkar' : 'Arşivle'), msgLine('admin')),
+        el('p', { class: 'muted small' }, 'Föyler silinmez; arşivlenen föy listede "Arşiv" süzgecinde kalır.')) : null);
     return el('section', { class: 'panel', id: 'islemler' }, bar, el('div', { role: 'tabpanel', id: 'tp-' + cur, 'aria-labelledby': 'tab-' + cur }, body));
   }
 
@@ -1285,6 +1286,47 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   async function addNote(foyId) {
     const t = String(S.drafts['n-text'] || '').trim(); if (!t) return setMsg('note', 'Not boş.', true);
     try { await logHistory(foyId, 'not', t.slice(0, 1000)); delete S.drafts['n-text']; setMsg('note', 'Not kaydedildi.'); } catch (e) { setMsg('note', writeErr(e), true); }
+  }
+  // ---- föyde yanlış yazılmış renk adlarını düzelt (Planlama ve Yönetim). Kesim/fason kaydı girilmiş renk değiştirilemez.
+  const foyColors = (id) => { const m = new Map(); for (const sec of orderOf(id).sections) for (const l of arr(sec.lines)) { const k = norm(l.color); if (k && !m.has(k)) m.set(k, l.color); } return [...m.values()]; };
+  const usedColors = (id) => new Set([...movesOf(id).map((m) => norm(m.color)), ...S.sevkler.filter((x) => x.foyId === id).map((x) => norm(x.color))].filter(Boolean));
+  function colorFixPanel(id) {
+    const colors = foyColors(id), used = usedColors(id);
+    if (!S.siparisler.has(id)) return el('p', { class: 'muted small' }, 'Bu föyün renkleri eski kayıt biçiminde; buradan düzeltilemez.');
+    if (!colors.length) return el('p', { class: 'muted small' }, 'Föyde renk yok.');
+    return el('div', { style: 'display:grid;gap:10px' }, el('h3', {}, 'Renkleri düzelt'),
+      el('p', { class: 'muted small' }, 'Yanlış yazılmış renk adını düzeltip kaydedin. Kesim veya fason kaydı girilmiş renk değiştirilemez; önce o kayıt iptal edilmelidir.'),
+      el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Föy renkleri' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Şimdiki'), el('th', {}, 'Doğrusu'))),
+        el('tbody', {}, colors.map((c, i) => el('tr', {}, el('td', {}, c),
+          el('td', {}, used.has(norm(c)) ? el('span', { class: 'small muted' }, 'Kayıt var; değiştirilemez')
+            : draftInput('rc-' + id + '-' + i, { maxlength: '60', 'aria-label': c + ' rengini düzelt', style: 'min-width:140px' }, c))))))),
+      el('div', { class: 'row' }, el('button', { class: 'btn', id: 'rc-save-' + id, disabled: S.saving, onclick: () => saveColors(id) }, 'Renkleri kaydet'), msgLine('rc')));
+  }
+  async function saveColors(id) {
+    if (S.saving) return;
+    const colors = foyColors(id), map = new Map();
+    for (const [i, c] of colors.entries()) {
+      const k = 'rc-' + id + '-' + i; if (!(k in S.drafts)) continue;
+      const v = String(S.drafts[k] || '').trim().replace(/\s+/g, ' ');
+      if (!v) return setMsg('rc', `"${c}" için yeni adı boş bırakmayın.`, true);
+      if (v !== c) map.set(norm(c), { from: c, to: v.slice(0, 60) });
+    }
+    if (!map.size) return setMsg('rc', 'Değişen renk yok.');
+    S.saving = true; render();
+    try {
+      const fresh = await freshMoves(id);
+      const used = new Set([...fresh.map((m) => norm(m.color)), ...S.sevkler.filter((x) => x.foyId === id).map((x) => norm(x.color))].filter(Boolean));
+      const blocked = [...map.values()].filter((x) => used.has(norm(x.from)));
+      if (blocked.length) { S.saving = false; return setMsg('rc', `${blocked.map((x) => x.from).join(', ')} için kayıt girilmiş; değiştirilemez.`, true); }
+      const o = S.siparisler.get(id);
+      const sections = arr(o.sections).map((sec) => ({ ...sec, lines: arr(sec.lines).map((l) => (map.has(norm(l.color)) ? { ...l, color: map.get(norm(l.color)).to } : l)) }));
+      await S.db.doc('siparisler/' + id).update({ sections, updatedAt: nowIso() });
+      const txt = [...map.values()].map((x) => `${x.from} → ${x.to}`).join(', ');
+      await logHistory(id, 'renk', 'Renk düzeltildi: ' + txt, { renkler: [...map.values()] });
+      for (const [i] of colors.entries()) delete S.drafts['rc-' + id + '-' + i];
+      S.saving = false; setMsg('rc', 'Renkler kaydedildi: ' + txt);
+    } catch (e) { S.saving = false; setMsg('rc', writeErr(e), true); }
   }
   async function saveDue(foyId) {
     const f = S.foyler.get(foyId); const v = S.drafts['a-due'] ?? f.dueDate ?? '';
