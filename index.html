@@ -1748,7 +1748,11 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
       el('div', { class: 'st-head' }, img ? el('img', { src: img, alt: 'Model' }) : el('span', { class: 'ph', 'aria-hidden': 'true' }, 'MODEL'),
         el('div', { style: 'min-width:0;flex:1' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')),
           el('div', { class: 'small muted' }, `Kesilen ${fmt(pipeline(id).orderTotal)} adet`),
-          S.kesimOnay.has(id) ? el('span', { class: 'chip ok', style: 'display:inline-flex;margin-top:6px' }, `✓ Kesime gönderildi · ${fmtTime(S.kesimOnay.get(id).at)}`)
+          S.kesimOnay.has(id) ? el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px' },
+              el('span', { class: 'chip ok', style: 'display:inline-flex' }, `✓ Kesime gönderildi · ${fmtTime(S.kesimOnay.get(id).at)}`),
+              movesOf(id).some((m) => stageOf(m) === 'kesim') ? el('span', { class: 'small muted' }, 'Kesim başladı; geri alınamaz')
+                : canWrite() ? el('button', { class: 'btn ghost', id: 'kg-' + id, style: 'min-height:36px', disabled: S.saving, onclick: () => undoCut(id) },
+                  S.drafts['kg-ok-' + id] ? 'Eminim, geri al' : 'Kesime göndermeyi geri al') : null)
             : movesOf(id).some((m) => stageOf(m) === 'kesim') ? el('span', { class: 'small muted' }, 'Kesim başlamış')
             : canWrite() ? el('button', { class: 'btn', id: 'ko-' + id, style: 'margin-top:6px;min-height:40px', disabled: S.saving, onclick: () => sendToCut(id) }, 'Kesime gönder') : null),
         el('a', { href: '#foy-' + id, class: 'small' }, 'Föyü aç')),
@@ -1776,6 +1780,20 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
       await S.db.collection('kesimOnay').doc(foyId).set({ at: nowIso(), role: roleName(), uid: S.uid || null });
       await logHistory(foyId, 'kesime.gonder', 'Föy kesime gönderildi');
       S.saving = false; setMsg('m-' + foyId, 'Föy kesime gönderildi; Kesimhane ekranında görünür.');
+    } catch (e) { S.saving = false; setMsg('m-' + foyId, writeErr(e), true); }
+  }
+  // Kesime göndermeyi geri al: kesim kaydı girilmediyse. Kayıt silinmez; "geri alındı" işaretlenir, geçmişe yazılır.
+  async function undoCut(foyId) {
+    if (S.saving || !S.kesimOnay.has(foyId)) return;
+    if (!S.drafts['kg-ok-' + foyId]) { S.drafts['kg-ok-' + foyId] = true; setMsg('m-' + foyId, 'Geri almak için düğmeye bir kez daha basın.'); return; }
+    delete S.drafts['kg-ok-' + foyId]; S.saving = true; render();
+    try {
+      const moves = await freshMoves(foyId);
+      if (moves.some((m) => stageOf(m) === 'kesim')) { S.saving = false; return setMsg('m-' + foyId, 'Kesimhane bu föy için kesim kaydı girmiş; kesime gönderme geri alınamaz.', true); }
+      const prev = S.kesimOnay.get(foyId) || {};
+      await S.db.collection('kesimOnay').doc(foyId).set({ ...prev, geriAlindi: nowIso(), geriAlanRol: roleName(), geriAlanUid: S.uid || null });
+      await logHistory(foyId, 'kesime.geri', 'Kesime gönderme geri alındı');
+      S.saving = false; setMsg('m-' + foyId, 'Kesime gönderme geri alındı; föy Kesimhane ekranından kalktı.');
     } catch (e) { S.saving = false; setMsg('m-' + foyId, writeErr(e), true); }
   }
   async function saveMatOrder(foyId, px) {
@@ -1940,7 +1958,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     sub('stok', (rows) => { S.stok = rows; });
     sub('malzemeSiparisleri', (rows) => { S.malzSip = rows.sort((a, b) => String(a.at).localeCompare(String(b.at))); });
     sub('sevkler', (rows) => { S.sevkler = rows.sort((a, b) => String(a.at).localeCompare(String(b.at))); });
-    sub('kesimOnay', (rows) => { S.kesimOnay = new Map(rows.map(({ id, ...d }) => [id, d])); });
+    sub('kesimOnay', (rows) => { S.kesimOnay = new Map(rows.filter((r) => !r.geriAlindi).map(({ id, ...d }) => [id, d])); });
     sub('hatalar', (rows) => { S.hatalar = rows.sort((a, b) => String(a.at).localeCompare(String(b.at))); });
     sub('gecmis', (rows) => { S.gecmis = rows.sort((a, b) => String(b.at).localeCompare(String(a.at))); });
     };
