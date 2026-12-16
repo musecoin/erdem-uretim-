@@ -68,6 +68,18 @@ main.home { padding-block: 16px }
   .kpi-strip > div { padding: 8px 4px }
   .kpi-strip span { font-size: .66rem }
 }
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px }
+@media (max-width: 640px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.flow-box { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--muted); font: inherit; cursor: pointer; min-height: 76px }
+.flow-box.has { color: var(--ink) }
+.flow-box.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) }
+.flow-box b { font-size: 1.35rem; font-variant-numeric: tabular-nums }
+.flow-box .fl-n { font: 700 .68rem var(--mono); color: var(--muted) }
+.flow-box .fl-l { font-size: .82rem; font-weight: 600 }
+.flow-box .fl-s { font-size: .74rem; color: var(--muted) }
+.flow-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
+.flow-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.today { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); line-height: 1.6 }
 .kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(160deg, #15233b, #0d182b); overflow: hidden }
 .kpi-strip > div { display: grid; justify-items: center; align-content: center; gap: 2px; padding: 10px 6px; border-left: 1px solid var(--line); text-align: center; min-width: 0 }
 .kpi-strip > div:first-child { border-left: 0 }
@@ -794,25 +806,61 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       el('div', {}, svg(ICON.warn), el('span', { style: crit ? 'color:var(--stamp)' : null }, 'Kritik'), el('b', { style: crit ? 'color:var(--stamp)' : null }, fmt(crit))));
   }
   const LEVEL_TR = { error: 'Hata', warn: 'Uyarı', info: 'Bilgi' };
+  // ---- Yönetim ekranı: mal nerede (akış) → bugün → kim neyi düzeltecek
+  const localDay = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  function flowData() {
+    const rep = activeFoys().map(([id, f]) => ({ id, f, p: pipeline(id), st: statusOf(id) }));
+    const at = (r, key) => r.p.stages.find((x) => x.key === key) || {};
+    const plan = (id) => { const c = orderSections(id).cut; return c ? secTotal(c) : 0; };
+    const steps = [
+      { key: 'bekle', label: 'Kesim bekliyor', who: 'Kesimhane', of: (r) => (r.st === 'Kesim bekliyor' ? Math.max(plan(r.id), 1) : 0), unit: (r) => (r.st === 'Kesim bekliyor' ? plan(r.id) : 0) },
+      { key: 'kesildi', label: 'Kesildi, elde', who: 'Sevkiyat', of: (r) => Math.max(0, at(r, 'kesim').home || 0) },
+      { key: 'atolye', label: 'Atölyede', who: 'Sevkiyat', of: (r) => Math.max(0, at(r, 'dikim').fasonda || 0) },
+      { key: 'dikildi', label: 'Dikildi, elde', who: 'Sevkiyat', of: (r) => Math.max(0, at(r, 'dikim').home || 0) },
+      { key: 'utu', label: 'Ütü-Pakette', who: 'Sevkiyat', of: (r) => Math.max(0, at(r, 'utupaket').fasonda || 0) },
+      { key: 'paket', label: 'Paketlendi, elde', who: 'Depo', of: (r) => Math.max(0, at(r, 'utupaket').home || 0) },
+      { key: 'depo', label: 'Depoda', who: 'Sevkiyat', of: (r) => Math.max(0, at(r, 'depo').home || 0) },
+      { key: 'sevk', label: 'Sevk edildi', who: null, of: (r) => Math.max(0, r.p.shipped || 0) },
+    ];
+    return steps.map((x) => { const rows = rep.map((r) => ({ ...r, n: x.of(r), adet: x.unit ? x.unit(r) : x.of(r) })).filter((r) => r.n > 0);
+      return { ...x, rows, foys: rows.length, adet: rows.reduce((t, r) => t + r.adet, 0) }; });
+  }
+  function flowStrip() {
+    const data = flowData(); const sel = data.find((x) => x.key === S.flowSel);
+    return el('section', { class: 'panel', 'aria-label': 'Mal nerede' },
+      el('div', { class: 'row between' }, el('h2', {}, 'Mal nerede'), el('span', { class: 'small muted' }, 'Kutuya dokunun: o aşamadaki föyler')),
+      el('div', { class: 'flow' }, data.map((x, i) => el('button', { type: 'button', id: 'fl-' + x.key, class: 'flow-box' + (x.foys ? ' has' : '') + (sel === x ? ' on' : ''), 'aria-pressed': String(sel === x),
+        onclick: () => { S.flowSel = sel === x ? null : x.key; render(); } },
+        el('span', { class: 'fl-n' }, String(i + 1)), el('span', { class: 'fl-l' }, x.label), el('b', {}, fmt(x.adet)), el('span', { class: 'fl-s' }, x.foys ? `${x.foys} föy` : '—')))),
+      sel ? el('div', { style: 'display:grid;gap:6px;margin-top:10px' }, el('h3', {}, `${sel.label}: ${fmt(sel.adet)} adet`),
+        sel.rows.length ? el('ul', { class: 'flow-list' }, sel.rows.map((r) => el('li', {}, el('a', { href: '#foy-' + r.id }, foyTitle(r.f) + (r.f.modelCode && r.f.partyNo ? ' · ' + r.f.modelCode : '')), el('span', { class: 'num' }, fmt(r.adet) + ' adet'))))
+          : el('p', { class: 'small muted' }, 'Bu aşamada föy yok.')) : null);
+  }
+  function todayLine() {
+    const t = todayIso(), today = (x) => localDay(x.at) === t;
+    const mv = S.hareketler.filter(today), sv = S.sevkler.filter(today);
+    const sumSt = (k) => mv.filter((m) => stageOf(m) === k).reduce((a, m) => a + (Number(m.good) || 0) + (Number(m.defect) || 0), 0);
+    const atolye = (dir) => sv.filter((x) => x.process === 'Atölye' && (dir === 'gonder' ? x.dir === 'gonder' : x.dir !== 'gonder')).reduce((a, x) => a + (Number(x.qty) || 0) + (dir === 'gonder' ? 0 : Number(x.defect) || 0), 0);
+    const parts = [[sumSt('kesim'), 'kesildi'], [atolye('gonder'), 'atölyeye gitti'], [atolye('gel'), 'atölyeden geldi'], [sumSt('dikim'), 'dikildi'], [sumSt('depo'), 'depoya girdi'], [sumSt('sevk'), 'sevk edildi']].filter(([n]) => n);
+    return el('div', { class: 'today', 'aria-label': 'Bugün' }, el('b', {}, 'Bugün: '),
+      parts.length ? parts.map(([n, w], i) => [i ? ' · ' : '', el('span', {}, `${fmt(n)} ${w}`)]) : el('span', { class: 'muted' }, 'henüz kayıt girilmedi.'));
+  }
   function viewMisses() {
     if (loading() && !S.foyler.size) return waitBox();
-    const all = allMisses();
-    const cat = CAT[S.missCat] ? S.missCat : '';
-    const shown = all.filter((c) => (!cat || c.cat === cat) && (S.missInfo || c.level !== 'info'));
-    const cnt = (k) => all.filter((c) => c.cat === k && c.level !== 'info').length;
-    const chip = (k, label, n) => el('button', { type: 'button', class: 'chip' + (cat === k ? ' on' : ''), 'aria-pressed': String(cat === k), onclick: () => { S.missCat = k; render(); } }, label, n ? el('span', { class: 'n' }, ` ${n}`) : null);
-    const groups = Object.keys(CAT).filter((k) => shown.some((c) => c.cat === k));
+    const all = allMisses().filter((c) => c.level !== 'info');
+    const byWho = new Map();
+    for (const c of all) { const w = c.who || 'Yönetim'; if (!byWho.has(w)) byWho.set(w, []); byWho.get(w).push(c); }
+    const groups = [...byWho].sort((x, y) => y[1].filter((c) => c.level === 'error').length - x[1].filter((c) => c.level === 'error').length || y[1].length - x[1].length);
     return el('div', { style: 'display:grid;gap:16px' },
-      el('div', { class: 'row between' }, el('h1', {}, 'Gözden kaçanlar'), S.canEdit ? el('a', { class: 'btn', href: '#yeni' }, '+ Yeni föy') : null),
-      kpiStrip(),
-      el('div', { class: 'chips', role: 'group', 'aria-label': 'Tür' }, chip('', 'Tümü', all.filter((c) => c.level !== 'info').length), Object.keys(CAT).map((k) => chip(k, CAT[k], cnt(k))),
-        el('label', { class: 'chip', style: 'display:inline-flex;gap:6px;align-items:center' }, el('input', { type: 'checkbox', id: 'miss-info', checked: !!S.missInfo, onchange: (e) => { S.missInfo = e.target.checked; render(); } }), 'Bilgileri de göster')),
-      groups.length ? groups.map((k) => { const items = shown.filter((c) => c.cat === k);
-        return el('section', { class: 'panel', 'aria-label': CAT[k] }, el('h2', {}, `${CAT[k]} (${items.length})`),
-          el('ul', { class: 'issues' }, items.map((i) => el('li', { class: i.level }, el('span', { class: 'pill ' + (i.level === 'error' ? 'err' : i.level === 'warn' ? 'go' : '') }, LEVEL_TR[i.level]), ' ',
-            S.foyler.has(i.foyId) ? el('a', { href: '#foy-' + i.foyId }, i.foyTitle) : el('b', {}, i.foyTitle), ' · ', i.text,
-            i.who ? el('span', { class: 'small muted' }, ` · Kim: ${roleLabel(i.who)}`) : null)))); })
-        : el('div', { class: 'panel empty' }, el('p', { class: 'ok' }, cat ? `${CAT[cat]} türünde açık konu yok.` : 'Gözden kaçan bir şey yok.')),
+      el('h1', {}, 'Gözden kaçanlar'),
+      flowStrip(),
+      todayLine(),
+      el('h2', { style: 'margin:4px 0 -4px' }, all.length ? `Açık konular (${all.length}) · kim düzeltecek` : 'Açık konu yok'),
+      groups.length ? groups.map(([who, items]) => el('section', { class: 'panel', 'aria-label': roleLabel(who) },
+        el('h2', {}, `${roleLabel(who)} (${items.length})`),
+        el('ul', { class: 'issues' }, items.map((i) => el('li', { class: i.level }, el('span', { class: 'pill ' + (i.level === 'error' ? 'err' : 'go') }, LEVEL_TR[i.level]), ' ',
+          S.foyler.has(i.foyId) ? el('a', { href: '#foy-' + i.foyId }, i.foyTitle) : el('b', {}, i.foyTitle), ' · ', i.text)))))
+        : el('div', { class: 'panel empty' }, el('p', { class: 'ok' }, 'Gözden kaçan bir şey yok.')),
       reportsBlock(location.hash === '#uyarilar'));
   }
   function reportsBlock(open) {
