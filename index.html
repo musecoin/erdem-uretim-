@@ -664,6 +664,8 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   const setMsg = (key, text, bad = false) => { S.msg[key] = text ? { text, bad } : null; render(); };
   const issueList = (items, withFoy) => el('ul', { class: 'issues' }, items.map((i) => el('li', { class: i.level },
     withFoy ? [el('a', { href: '#foy-' + i.foyId }, i.foyTitle), ' · '] : null, i.text, i.link ? [' ', el('a', { href: '#' + i.link }, 'Göster')] : null)));
+  // Kesime gönderilmiş ama henüz kesim kaydı olmayan föy: "Kesim bekliyor"
+  const statusOf = (id) => { const c = pipeline(id).current; return c === 'Yeni' && S.kesimOnay.has(id) ? 'Kesim bekliyor' : c; };
   const pillFor = (cur) => el('span', { class: 'pill ' + (cur === 'Tamamlandı' ? 'done' : cur === 'Yeni' ? '' : 'go') }, cur);
 
   function renderTabs(route) {
@@ -788,7 +790,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   }
   function kpiStrip() {
     const act = activeFoys();
-    const inProd = act.filter(([id]) => !['Yeni', 'Tamamlandı'].includes(pipeline(id).current)).length;
+    const inProd = act.filter(([id]) => !['Yeni', 'Tamamlandı'].includes(statusOf(id))).length;
     const soon = act.filter(([id, f]) => f.dueDate && daysUntil(f.dueDate) <= 7 && pipeline(id).current !== 'Tamamlandı').length;
     const crit = act.filter(([id]) => checksOf(id).some((c) => c.level === 'error')).length;
     return el('div', { class: 'kpi-strip', 'aria-label': 'Özet' },
@@ -878,13 +880,13 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const all = [...S.foyler].sort((a, b) => String(b[1].createdAt || '').localeCompare(String(a[1].createdAt || '')));
     const q = norm(S.q);
     const shown = all.filter(([id, f]) => {
-      const cur = pipeline(id).current;
+      const cur = statusOf(id);
       if (S.filter === 'Aktif' && (f.archived || cur === 'Tamamlandı')) return false;
       if (S.filter === 'Arşiv' && !f.archived) return false;
       if (!['Aktif', 'Hepsi', 'Arşiv'].includes(S.filter) && cur !== S.filter) return false;
       return !q || norm([f.partyNo, f.customer, f.modelCode, f.modelName].join(' ')).includes(q);
     });
-    const filters = ['Aktif', 'Yeni', ...STAGES.map((s) => s.label), 'Tamamlandı', 'Hepsi', 'Arşiv'];
+    const filters = ['Aktif', 'Yeni', 'Kesim bekliyor', ...STAGES.map((s) => s.label), 'Tamamlandı', 'Hepsi', 'Arşiv'];
     return el('div', { style: 'display:grid;gap:12px' },
       el('div', { class: 'row between' }, el('h1', {}, 'Föyler'), S.canEdit ? el('a', { class: 'btn', href: '#yeni' }, '+ Yeni föy') : null),
       el('div', { class: 'row' },
@@ -900,7 +902,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
             img ? el('img', { class: 'thumb', src: img, alt: '' }) : el('span', { class: 'thumb ph', 'aria-hidden': 'true' }, 'FÖY'),
             el('div', { style: 'min-width:0' }, el('span', { class: 't' }, foyTitle(f)), ' ', el('span', { class: 'muted' }, [f.modelCode, f.modelName].filter(Boolean).join(' · '))),
             el('div', { class: 'num', style: 'text-align:right;font-weight:600' }, fmt(p.shipped), el('span', { class: 'muted' }, ' / ' + fmt(p.orderTotal))),
-            el('div', { class: 'meta' }, pillFor(f.archived ? 'Arşiv' : p.current), f.customer ? el('span', {}, f.customer) : null,
+            el('div', { class: 'meta' }, pillFor(f.archived ? 'Arşiv' : statusOf(id)), f.customer ? el('span', {}, f.customer) : null,
               el('span', {}, 'Termin: ', fmtDate(f.dueDate) || 'yok'), errs ? el('span', { class: 'pill err' }, `${errs} hata`) : null),
             el('div', { class: 'bar-prog', title: 'Sevk edilen / kesilen' }, el('i', { style: `width:${Math.round(p.progress * 100)}%` })));
         })));
@@ -1007,7 +1009,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         el('div', { class: 'fh-ids' },
           el('div', {}, el('div', { class: 'label' }, 'Föy no'), el('h1', { class: 'fh-no' }, foyTitle(f))),
           el('div', {}, el('div', { class: 'label' }, 'Model kodu'), el('div', { class: 'fh-no fh-model' }, f.modelCode || '—'))),
-        el('div', { class: 'row' }, pillFor(f.archived ? 'Arşiv' : p.current), f.productType ? el('span', { class: 'pill' }, f.productType) : null, f.schema !== 2 ? el('span', { class: 'pill' }, 'v1 kaydı') : null),
+        el('div', { class: 'row' }, pillFor(f.archived ? 'Arşiv' : statusOf(id)), f.productType ? el('span', { class: 'pill' }, f.productType) : null, f.schema !== 2 ? el('span', { class: 'pill' }, 'v1 kaydı') : null),
         f.archived ? el('p', { class: 'small wrn' }, 'Arşivdeki föyün üretim kayıtları ekrana yüklenmez. Görmek için föyü arşivden çıkarın; tam yedekte hepsi vardır.') : null,
         f.modelName ? el('p', { class: 'fh-name' }, f.modelName) : null,
         el('dl', { class: 'fh-grid' }, info.map(([k, v, cls]) => el('div', {}, el('dt', { class: 'label' }, k), el('dd', { class: cls || (v ? '' : 'muted') }, v || '—'))))),
