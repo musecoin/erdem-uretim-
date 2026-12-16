@@ -154,6 +154,9 @@ td input, td select { min-height: 38px; padding: 4px 8px; min-width: 64px }
 .st-card { display: grid; gap: 12px }
 .st-head { display: flex; gap: 12px; align-items: center }
 .st-head img, .st-head .ph { width: 56px; height: 76px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 6px; flex: none }
+.st-thumb { padding: 0; border: 0; background: none; cursor: zoom-in; flex: none }
+.sheet-full { padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: zoom-in; overflow: hidden }
+.sheet-full img { display: block; width: 100%; height: auto }
 .st-head .ph { display: grid; place-items: center; font: 700 .7rem var(--mono); color: var(--muted); background: var(--chip) }
 .st-id { font: 600 1.25rem/1.2 var(--mono) }
 @media (max-width: 560px) { .st-card th, .st-card td { padding: 7px 5px } .st-card th { letter-spacing: 0; font-size: .64rem } .st-card td { font-size: .86rem } }
@@ -1193,6 +1196,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       S.siparisler.has(id) && canWrite() ? el('div', { style: 'display:grid;gap:8px' }, el('h3', {}, 'Föyü düzelt'),
         el('p', { class: 'muted small' }, 'Parti no, model, tarihler, bedenler, renk ve adet tabloları. Kayıt girilmiş renk ve beden föyden çıkarılamaz.'),
         el('div', { class: 'row' }, el('button', { class: 'btn', id: 'fe-open', onclick: () => { S.editFoy = draftFromFoy(id); clearSectionDrafts(true); window.scrollTo(0, 0); render(); } }, 'Föy bilgilerini ve tablolarını düzelt'))) : null,
+      canWrite() ? photoPanel(id) : null,
       colorFixPanel(id),
       S.canEdit ? el('div', { style: 'display:grid;gap:12px' }, el('h3', {}, 'Termin ve arşiv'),
         el('div', { class: 'form' }, field('Termin', draftInput('a-due', { type: 'date' }, f.dueDate || ''))),
@@ -1334,6 +1338,27 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       for (const [i] of colors.entries()) delete S.drafts['rc-' + id + '-' + i];
       S.saving = false; setMsg('rc', 'Renkler kaydedildi: ' + txt);
     } catch (e) { S.saving = false; setMsg('rc', writeErr(e), true); }
+  }
+  // ---- föy fotoğrafı ve model görseli ekle / değiştir
+  function photoPanel(id) {
+    const f = S.foyler.get(id) || {};
+    const pick = (kind, label) => el('label', { class: 'btn ghost', style: 'cursor:pointer' }, label,
+      el('input', { type: 'file', accept: 'image/*', id: 'ph-' + kind, style: 'display:none', disabled: S.saving, onchange: (e) => { const fl = e.target.files && e.target.files[0]; e.target.value = ''; if (fl) savePhoto(id, kind, fl); } }));
+    return el('div', { style: 'display:grid;gap:8px' }, el('h3', {}, 'Fotoğraflar'),
+      el('p', { class: 'muted small' }, `Föy fotoğrafı: ${f.sheetImageUrl ? 'var' : 'yok'} · Model görseli: ${f.modelImageUrl ? 'var' : 'yok'}. Model görseli yoksa istasyonlarda föy fotoğrafı gösterilir.`),
+      el('div', { class: 'row' }, pick('sheet', f.sheetImageUrl ? 'Föy fotoğrafını değiştir' : 'Föy fotoğrafı ekle'), pick('model', f.modelImageUrl ? 'Model görselini değiştir' : 'Model görseli ekle'), msgLine('ph')));
+  }
+  async function savePhoto(id, kind, file) {
+    if (S.saving) return;
+    if (!S.assets) return setMsg('ph', 'Fotoğraf yükleme bu ortamda kullanılamıyor.', true);
+    S.saving = true; setMsg('ph', 'Fotoğraf yükleniyor…'); render();
+    try {
+      const a = await S.assets.upload(await normalizeImage(file));
+      const patch = kind === 'sheet' ? { sheetImageUrl: a.url, sheetImageId: a.id } : { modelImageUrl: a.url, modelImageId: a.id };
+      await S.db.doc('foyler/' + id).update({ ...patch, updatedAt: nowIso(), updatedRole: roleName() });
+      await logHistory(id, 'foy.foto', kind === 'sheet' ? 'Föy fotoğrafı eklendi' : 'Model görseli eklendi');
+      S.saving = false; setMsg('ph', kind === 'sheet' ? 'Föy fotoğrafı kaydedildi.' : 'Model görseli kaydedildi.');
+    } catch (e) { S.saving = false; setMsg('ph', writeErr(e), true); }
   }
   // ---- föyü düzelt: yeni föy formu, mevcut föyün bilgileriyle açılır
   function draftFromFoy(id) {
@@ -1649,8 +1674,10 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
 
   function stationCard(id, f, stageKey) {
     const { rows } = stationRows(id, stageKey);
-    const img = imgUrl(f.modelImageUrl);
+    const mImg = imgUrl(f.modelImageUrl), sImg = imgUrl(f.sheetImageUrl);
+    const img = mImg || sImg;
     const kesim = stageKey === 'kesim';
+    const showSheet = !!S.drafts['sf-' + id];
     const colors = [...new Set(rows.map((r) => r.color).filter(Boolean))];
     const cKey = `k-${id}-c`, zKey = `k-${id}-z`, qKey = `k-${id}-q`;
     const color = colors.includes(S.drafts[cKey]) ? S.drafts[cKey] : '';
@@ -1667,7 +1694,8 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const pDone = (no) => movesOf(id).filter((m) => m.stage === 'kesim' && m.lot === no).reduce((a, m) => a + (Number(m.good) || 0) + (Number(m.defect) || 0), 0);
     const talimat = kesim ? [...arr(f.notes).map(maskNames), ...(arr(f.decorations).length ? ['Baskı / aksesuar: ' + arr(f.decorations).join(', ')] : [])] : [];
     return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
-      el('div', { class: 'st-head' }, img ? el('img', { src: img, alt: 'Model' }) : el('span', { class: 'ph', 'aria-hidden': 'true' }, 'MODEL'),
+      el('div', { class: 'st-head' }, img ? el('button', { class: 'st-thumb', 'aria-label': 'Görseli büyüt', onclick: () => openImg(img) }, el('img', { src: img, alt: mImg ? 'Model' : 'Föy' }))
+          : el('span', { class: 'ph', 'aria-hidden': 'true' }, f.modelImageUrl || f.sheetImageUrl ? '…' : 'MODEL'),
         el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')), f.modelName ? el('div', { class: 'small muted' }, f.modelName) : null,
           !kesim ? (() => { const p = pipeline(id); const i = p.stages.findIndex((x) => x.key === stageKey); const st = p.stages[i]; const pv = p.stages[i - 1];
             return el('div', { class: 'small muted' }, `Elde ${fmt(Math.max(0, pv.home))}${st.fasonda > 0 ? ` · fasonda ${fmt(st.fasonda)}` : ''}`); })() : null)),
@@ -1676,6 +1704,10 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r.color || 'Tüm renkler'), showSize ? el('td', {}, r.size === '-' ? 'bedensiz' : r.size || '—') : null,
           el('td', { class: 'n' }, r.plan == null ? '—' : fmt(r.plan)), el('td', { class: 'n' }, fmt(r.done)),
           el('td', { class: 'n' + (r.plan != null && r.plan - r.done < 0 ? ' bad' : '') }, r.plan == null ? '—' : fmt(r.plan - r.done))))))),
+      f.sheetImageUrl ? el('div', { style: 'display:grid;gap:8px' },
+        el('button', { class: 'btn ghost', id: 'sf-' + id, style: 'justify-self:start', onclick: () => { S.drafts['sf-' + id] = !showSheet; render(); } }, showSheet ? 'Föyü gizle' : 'Föyü göster'),
+        showSheet ? (sImg ? el('button', { class: 'sheet-full', 'aria-label': 'Föyü tam ekran aç', onclick: () => openImg(sImg) }, el('img', { src: sImg, alt: 'Föyün fotoğrafı' }))
+          : el('p', { class: 'small muted' }, 'Föy fotoğrafı yükleniyor…')) : null) : null,
       talimat.length ? el('div', { class: 'notice', role: 'note' }, el('b', {}, 'Föy talimatları'), el('ul', { style: 'margin:4px 0 0;padding-left:18px' }, talimat.map((t) => el('li', {}, t)))) : null,
       pastals.length > 1 ? el('div', { class: 'chips', 'aria-label': 'Pastallar' }, pastals.map((x) => el('span', { class: 'chip' + (pDone(x.no) >= x.qty ? ' ok' : '') }, `${x.no} · ${x.color}${x.size ? ' ' + x.size : ''} · ${fmt(pDone(x.no))}/${fmt(x.qty)}`))) : null,
       canWrite() ? el('div', { class: 'st-form' },
