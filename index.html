@@ -291,7 +291,7 @@ tr.void td { color: var(--muted) }
   const FASON_FROM = { kesim: 'Kesimden', dikim: 'Dikimden' };
   // Planlama orders accessories and iron/pack materials per föy; Depo's receipts close them.
   const AKSESUAR = ['Fermuar', 'Düğme', 'Jelatin', 'Etiket', 'Ekstrafor', 'Tela', 'Biye'];
-  const MAT_GROUPS = { 'Aksesuar': AKSESUAR, 'Ütü-Paket': ['Poşet', 'Koli', 'Askı', 'Karton', 'Barkod etiketi', 'Koli bandı'] };
+  const MAT_GROUPS = { 'Aksesuar': AKSESUAR, 'Kumaş': [], 'Ütü-Paket': ['Poşet', 'Koli', 'Askı', 'Karton', 'Barkod etiketi', 'Koli bandı'] };
   // Yönetim's menu; yeni / uretim / uyarilar stay reachable by link but are not repeated in the menu
   const VIEWS = [['panel', 'Üretim durumu'], ['foyler', 'Föyler'], ['roller', 'Roller']];
   const ROUTES = ['panel', 'foyler', 'yeni', 'uretim', 'uyarilar', 'roller'];
@@ -2015,7 +2015,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const group = S.drafts[px + '-grp'] || 'Aksesuar';
     // Aksesuar: the six items are always listed, ordered or not; Ütü-Paket: what was ordered
     const aks = AKSESUAR.map((name) => { const os = orders.filter((o) => o.group === 'Aksesuar' && norm(o.base) === norm(name)); return { name, os }; });
-    const other = orders.filter((o) => !(o.group === 'Aksesuar' && AKSESUAR.some((n) => norm(n) === norm(o.base))));
+    const kumas = orders.filter((o) => o.group === 'Kumaş');
+    const other = orders.filter((o) => o.group !== 'Kumaş' && !(o.group === 'Aksesuar' && AKSESUAR.some((n) => norm(n) === norm(o.base))));
     const orow = (o) => [el('td', { style: 'white-space:normal' }, o.firms.join(', ') || el('span', { class: 'muted' }, '—')), el('td', { class: 'n' }, `${fmt(o.ordered)} ${o.unit}`), el('td', { class: 'n' }, fmt(o.received)),
       el('td', { class: 'n' + (o.missing ? ' wrn' : ' ok') }, o.missing ? fmt(o.missing) : '✓')];
     const sel = (key, opts, def) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; render(); } }, opts.map((o) => el('option', { value: o, selected: (S.drafts[key] || def) === o }, o)));
@@ -2031,6 +2032,9 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
             : movesOf(id).some((m) => stageOf(m) === 'kesim') ? el('span', { class: 'small muted' }, 'Kesim başlamış')
             : canWrite() ? el('button', { class: 'btn', id: 'ko-' + id, style: 'margin-top:6px;min-height:40px', disabled: S.saving, onclick: () => sendToCut(id) }, 'Kesime gönder') : null),
         el('a', { href: '#foy-' + id, class: 'small' }, 'Föyü aç')),
+      kumas.length ? [el('h3', {}, 'Kumaş'), el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Kumaş' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Kumaş'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
+        el('tbody', {}, kumas.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.base, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o))))))] : null,
       el('h3', {}, 'Aksesuar'),
       el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Aksesuar' },
         el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
@@ -2040,14 +2044,15 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
         el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
         el('tbody', {}, other.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.base, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o))))))] : null,
       canWrite() ? el('div', { class: 'st-form' },
-        field('Grup', sel(px + '-grp', Object.keys(MAT_GROUPS), 'Aksesuar')),
+        field('Grup', el('select', { id: px + '-grp', onchange: (e) => { S.drafts[px + '-grp'] = e.target.value; delete S.drafts[px + '-unit']; render(); } }, Object.keys(MAT_GROUPS).map((o) => el('option', { value: o, selected: group === o }, o)))),
         group === 'Aksesuar' ? field('Malzeme', sel(px + '-amat', AKSESUAR, AKSESUAR[0]))
+          : group === 'Kumaş' ? field('Kumaş', draftInput(px + '-kmat', { maxlength: '120', placeholder: 'örn. 2 iplik' }, f.fabric || 'Kumaş'))
           : field('Malzeme', draftInput(px + '-mat', { list: 'dl-' + group, placeholder: 'örn. Poşet', maxlength: '120' })),
         field('Renk', sel(px + '-col', ['Renksiz', ...foyColors(id), 'Diğer renk'], 'Renksiz')),
         S.drafts[px + '-col'] === 'Diğer renk' ? field('Renk adı', draftInput(px + '-colx', { placeholder: 'örn. Ekru', maxlength: '40' })) : null,
         field('Firma', draftInput(px + '-firm', { list: 'dl-firma', placeholder: 'Tedarikçi firma', maxlength: '80' })),
         field('Miktar', draftInput(px + '-qty', { inputmode: 'decimal', placeholder: '0' })),
-        field('Birim', sel(px + '-unit', ['adet', 'm', 'kg', 'top'], 'adet')),
+        field('Birim', sel(px + '-unit', group === 'Kumaş' ? ['top', 'kg', 'm'] : ['adet', 'm', 'kg', 'top'], group === 'Kumaş' ? 'top' : 'adet')),
         el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => saveMatOrder(id, px) }, 'Sipariş ekle')) : null,
       msgLine(px));
   }
@@ -2074,8 +2079,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     } catch (e) { S.saving = false; setMsg('m-' + foyId, writeErr(e), true); }
   }
   async function saveMatOrder(foyId, px) {
-    const group = S.drafts[px + '-grp'] || 'Aksesuar', unit = S.drafts[px + '-unit'] || 'adet';
-    const mat = group === 'Aksesuar' ? (S.drafts[px + '-amat'] || AKSESUAR[0]) : String(S.drafts[px + '-mat'] || '').trim();
+    const group = S.drafts[px + '-grp'] || 'Aksesuar', unit = S.drafts[px + '-unit'] || (group === 'Kumaş' ? 'top' : 'adet');
+    const mat = group === 'Aksesuar' ? (S.drafts[px + '-amat'] || AKSESUAR[0]) : group === 'Kumaş' ? String(S.drafts[px + '-kmat'] ?? (S.foyler.get(foyId)?.fabric || 'Kumaş')).trim() : String(S.drafts[px + '-mat'] || '').trim();
     const firm = String(S.drafts[px + '-firm'] || '').trim();
     if (!mat) return setMsg(px, 'Malzeme adını yazın.', true);
     if (!firm) return setMsg(px, 'Firma adını yazın.', true);
