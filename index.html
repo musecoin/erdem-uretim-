@@ -68,6 +68,7 @@ main.home { padding-block: 16px }
   .kpi-strip > div { padding: 8px 4px }
   .kpi-strip span { font-size: .66rem }
 }
+.sz-detail summary { cursor: pointer; color: var(--accent); padding: 4px 0 }
 .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px }
 @media (max-width: 640px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 .flow-box { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--muted); font: inherit; cursor: pointer; min-height: 76px }
@@ -1694,16 +1695,24 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     } else rows.push({ color: null, size: null, plan: st.free ? null : st.input, done: st.good + st.defect });
     return { st, rows };
   }
+  /** Kesim: renk toplamları. Kesilen = o rengin bütün kesim kayıtları (bedenli + bedensiz). */
+  function cutTotals(id, rows, movesOverride) {
+    const m = new Map();
+    for (const r of rows) { if (!r.color) continue; const k = norm(r.color); const t = m.get(k) || { color: r.color, plan: 0, done: 0 }; t.plan += r.plan || 0; m.set(k, t); }
+    for (const mv of (movesOverride || movesOf(id)).filter((x) => stageOf(x) === 'kesim')) { const t = m.get(norm(mv.color)); if (t) t.done += (Number(mv.good) || 0) + (Number(mv.defect) || 0); }
+    return [...m.values()];
+  }
   function stationProblem(id, stageKey, color, size, qty, movesOverride) {
     const { rows } = stationRows(id, stageKey, movesOverride);
     const colors = [...new Set(rows.map((r) => r.color).filter(Boolean))];
     if (colors.length && !color) return 'Renk seçin.';
-    const sized = rows.filter((r) => norm(r.color) === norm(color) && r.size && r.size !== '-');
-    if (sized.length && !size) return 'Beden seçin.';
     if (!Number.isInteger(qty) || qty <= 0) return 'Adet 0\'dan büyük tam sayı olmalı.';
-    if (stageKey === 'kesim') {
-      const r = rows.find((x) => norm(x.color) === norm(color) && (x.size === size || (!size && x.size === '-')));
-      if (r && r.plan != null && r.done + qty > r.plan) return `${color}${r.size !== '-' ? ' ' + r.size : ''}: kesilecek ${fmt(r.plan)}, kesilen ${fmt(r.done)}; en fazla ${fmt(Math.max(0, r.plan - r.done))} girilebilir.`;
+    if (stageKey === 'kesim' && rows.some((x) => x.plan != null)) {
+      // beden isteğe bağlı: kontrol renk toplamına göre; beden seçildiyse o bedenin satırı da aşılmamalı
+      const t = cutTotals(id, rows, movesOverride).find((x) => norm(x.color) === norm(color));
+      if (t && t.done + qty > t.plan) return `${color}: kesilecek ${fmt(t.plan)}, kesilen ${fmt(t.done)}; en fazla ${fmt(Math.max(0, t.plan - t.done))} girilebilir.`;
+      const r = size ? rows.find((x) => norm(x.color) === norm(color) && x.size === size) : null;
+      if (r && r.plan != null && r.done + qty > r.plan) return `${color} ${r.size}: kesilecek ${fmt(r.plan)}, bu bedene girilen ${fmt(r.done)}; en fazla ${fmt(Math.max(0, r.plan - r.done))} girilebilir.`;
     }
     return validateMove(id, stageKey, color || '', qty, 0, movesOverride);
   }
@@ -1737,13 +1746,15 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const colors = [...new Set(rows.map((r) => r.color).filter(Boolean))];
     const cKey = `k-${id}-c`, zKey = `k-${id}-z`, qKey = `k-${id}-q`;
     const color = colors.includes(S.drafts[cKey]) ? S.drafts[cKey] : '';
-    const sizes = rows.filter((r) => norm(r.color) === norm(color) && r.size).map((r) => r.size);
+    const sizes = rows.filter((r) => norm(r.color) === norm(color) && r.size && r.size !== '-').map((r) => r.size);
     const size = sizes.includes(S.drafts[zKey]) ? S.drafts[zKey] : '';
     const pq = parseQty(S.drafts[qKey] ?? '');
     const err = S.drafts[qKey] == null || S.drafts[qKey] === '' ? null : pq.error ? `Adet ${pq.error}.` : stationProblem(id, stageKey, color, size === '-' ? '' : size, pq.value);
     const sel = (key, opts, cur, ph) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; if (key === cKey) delete S.drafts[zKey]; render(); } },
       el('option', { value: '' }, ph), opts.map(([v, t]) => el('option', { value: v, selected: v === cur }, t)));
     const showSize = rows.some((r) => r.size && r.size !== '-');
+    const totals = kesim && showSize ? cutTotals(id, rows) : null;
+    const loose = kesim ? movesOf(id).filter((m) => stageOf(m) === 'kesim' && !m.size).reduce((a, m) => a + (Number(m.good) || 0) + (Number(m.defect) || 0), 0) : 0;
     const cutSec = kesim ? orderSections(id).cut : null;
     const pastals = cutSec ? arr(cutSec.lines).map((l, i) => ({ no: `Pastal ${i + 1}`, color: l.color, size: l.size, qty: Number(l.quantity) || 0 })) : [];
     const pKey = `k-${id}-p`; const pastal = pastals.some((x) => x.no === S.drafts[pKey]) ? S.drafts[pKey] : '';
@@ -1755,7 +1766,17 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')), f.modelName ? el('div', { class: 'small muted' }, f.modelName) : null,
           !kesim ? (() => { const p = pipeline(id); const i = p.stages.findIndex((x) => x.key === stageKey); const st = p.stages[i]; const pv = p.stages[i - 1];
             return el('div', { class: 'small muted' }, `Elde ${fmt(Math.max(0, pv.home))}${st.fasonda > 0 ? ` · fasonda ${fmt(st.fasonda)}` : ''}`); })() : null)),
-      el('div', { class: 'scroll' }, el('table', { class: 'qt' },
+      totals ? el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Renk toplamları' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), el('th', { class: 'n' }, 'Kesilecek'), el('th', { class: 'n' }, 'Kesilen'), el('th', { class: 'n' }, 'Kalan'))),
+        el('tbody', {}, totals.map((t) => el('tr', {}, el('td', {}, t.color), el('td', { class: 'n' }, fmt(t.plan)), el('td', { class: 'n' }, fmt(t.done)),
+          el('td', { class: 'n' + (t.plan - t.done < 0 ? ' bad' : '') }, fmt(t.plan - t.done))))))) : null,
+      totals ? el('details', { class: 'sz-detail' }, el('summary', { class: 'small' }, 'Beden kırılımı'),
+        loose ? el('p', { class: 'small muted' }, `${fmt(loose)} adet beden seçilmeden girildi; aşağıdaki tabloda yalnız beden seçilerek girilenler var.`) : null,
+        el('div', { class: 'scroll' }, el('table', { class: 'qt' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), el('th', {}, 'Beden'), el('th', { class: 'n' }, 'Kesilecek'), el('th', { class: 'n' }, 'Beden seçilerek kesilen'), el('th', { class: 'n' }, 'Kalan'))),
+        el('tbody', {}, rows.filter((r) => r.size !== '-').map((r) => el('tr', {}, el('td', {}, r.color || 'Tüm renkler'), el('td', {}, r.size === '-' ? 'bedensiz' : r.size || '—'),
+          el('td', { class: 'n' }, r.plan == null ? '—' : fmt(r.plan)), el('td', { class: 'n' }, fmt(r.done)),
+          el('td', { class: 'n' + (r.plan != null && r.plan - r.done < 0 ? ' bad' : '') }, r.plan == null ? '—' : fmt(r.plan - r.done)))))))) : el('div', { class: 'scroll' }, el('table', { class: 'qt' },
         el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), showSize ? el('th', {}, 'Beden') : null, el('th', { class: 'n' }, kesim ? 'Kesilecek' : 'Gelen'), el('th', { class: 'n' }, kesim ? 'Kesilen' : 'Yapılan'), el('th', { class: 'n' }, 'Kalan'))),
         el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r.color || 'Tüm renkler'), showSize ? el('td', {}, r.size === '-' ? 'bedensiz' : r.size || '—') : null,
           el('td', { class: 'n' }, r.plan == null ? '—' : fmt(r.plan)), el('td', { class: 'n' }, fmt(r.done)),
@@ -1770,7 +1791,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         pastals.length > 1 ? field('Pastal', el('select', { id: pKey, onchange: (e) => { S.drafts[pKey] = e.target.value; const x = pastals.find((y) => y.no === e.target.value); if (x) { S.drafts[cKey] = x.color; delete S.drafts[zKey]; } render(); } },
           el('option', { value: '' }, 'Seçin'), pastals.map((x) => el('option', { value: x.no, selected: x.no === pastal }, `${x.no} · ${x.color}`)))) : null,
         colors.length ? field('Renk', sel(cKey, colors.map((c) => [c, c]), color, 'Seçin')) : null,
-        showSize ? field('Beden', sel(zKey, sizes.map((z) => [z, z === '-' ? 'bedensiz' : z]), size, color ? 'Seçin' : 'Önce renk')) : null,
+        showSize ? field(kesim ? 'Beden (isteğe bağlı)' : 'Beden', sel(zKey, sizes.map((z) => [z, z]), size, kesim ? 'Bedensiz' : color ? 'Seçin' : 'Önce renk')) : null,
         field('Adet', draftInput(qKey, { inputmode: 'numeric', placeholder: '0', onupdate: () => render() })),
         el('button', { class: 'btn', id: `k-${id}-save`, disabled: !!err || S.saving || !(pq.value > 0), onclick: () => saveStation(id, stageKey, color, size === '-' ? '' : size, pastal) }, S.saving ? 'Kaydediliyor…' : 'Kaydet')) : null,
       err ? el('div', { class: 'status-line bad', role: 'alert' }, err) : null);
