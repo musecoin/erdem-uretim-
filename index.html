@@ -76,6 +76,8 @@ main.home { padding-block: 16px }
 .flow-rows { display: grid; margin-top: 6px }
 .flow-row { display: grid; grid-template-columns: 1fr auto 64px; gap: 10px; align-items: baseline; padding: 7px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer }
 .flow-row:last-child { border-bottom: 0 }
+.flow-row.side .fl-l { padding-left: 20px; position: relative }
+.flow-row.side .fl-l::before { content: '↳'; position: absolute; left: 0; color: var(--muted) }
 .flow-row b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right }
 .flow-row .fl-s { font-size: .78rem; text-align: right }
 .flow-row.has { color: var(--ink) }
@@ -290,6 +292,10 @@ tr.void td { color: var(--muted) }
   const ownScreen = (r) => !!STATION_OF[r] || ['Depo', 'Planlama', 'Sevkiyat'].includes(r);
   // Sevkiyat records goods sent out to, and received back from, outside processes (fason).
   const FASON = ['Atölye', 'Ütü-Paket', 'Baskı', 'Nakış', 'Biyeci', 'Yakacı', 'Yıkamacı', 'Patçı', 'Laminasyoncu'];
+  // Türkçe ekler: -de (nerede), -e (nereye), -den (nereden)
+  const F_DE = { 'Atölye': 'Atölyede', 'Ütü-Paket': 'Ütü-Pakette', 'Baskı': 'Baskıda', 'Nakış': 'Nakışta', 'Biyeci': 'Biyecide', 'Yakacı': 'Yakacıda', 'Yıkamacı': 'Yıkamacıda', 'Patçı': 'Patçıda', 'Laminasyoncu': 'Laminasyoncuda' };
+  const F_E = { 'Atölye': 'atölyeye', 'Ütü-Paket': 'ütü-pakete', 'Baskı': 'baskıya', 'Nakış': 'nakışa', 'Biyeci': 'biyeciye', 'Yakacı': 'yakacıya', 'Yıkamacı': 'yıkamacıya', 'Patçı': 'patçıya', 'Laminasyoncu': 'laminasyoncuya' };
+  const F_DEN = { 'Atölye': 'atölyeden', 'Ütü-Paket': 'ütü-paketten', 'Baskı': 'baskıdan', 'Nakış': 'nakıştan', 'Biyeci': 'biyeciden', 'Yakacı': 'yakacıdan', 'Yıkamacı': 'yıkamacıdan', 'Patçı': 'patçıdan', 'Laminasyoncu': 'laminasyoncudan' };
   const FASON_FROM = { kesim: 'Kesimden', dikim: 'Dikimden' };
   // Planlama orders accessories and iron/pack materials per föy; Depo's receipts close them.
   const AKSESUAR = ['Fermuar', 'Düğme', 'Jelatin', 'Etiket', 'Ekstrafor', 'Tela', 'Biye'];
@@ -845,26 +851,44 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       { key: 'depo', label: 'Depoda', who: 'Sevkiyat', of: (r) => Math.max(0, at(r, 'depo').home || 0) },
       { key: 'sevk', label: 'Sevk edildi', who: null, of: (r) => Math.max(0, r.p.shipped || 0) },
     ];
-    return steps.map((x) => { const rows = rep.map((r) => ({ ...r, n: x.of(r), adet: x.unit ? x.unit(r) : x.of(r) })).filter((r) => r.n > 0);
+    const base = steps.map((x) => { const rows = rep.map((r) => ({ ...r, n: x.of(r), adet: x.unit ? x.unit(r) : x.of(r) })).filter((r) => r.n > 0);
       return { ...x, rows, foys: rows.length, adet: rows.reduce((t, r) => t + r.adet, 0) }; });
+    // Baskı, Nakış, Biyeci… dışarıdaki mal: kesimden gidenler "Kesildi" satırının, dikimden gidenler "Dikildi" satırının altında
+    const side = new Map();
+    for (const r of rep) for (const fr of fasonRows(r.id)) {
+      if (fr.out <= 0 || fr.process === 'Atölye' || fr.process === 'Ütü-Paket') continue;
+      const k = fr.process + '|' + fr.from;
+      const g = side.get(k) || { key: 'yan-' + norm(fr.process).replace(/[^a-z0-9]/g, '') + '-' + fr.from, label: F_DE[fr.process] || fr.process, from: fr.from, sideOf: fr.process, rows: [] };
+      const ex = g.rows.find((x) => x.id === r.id);
+      if (ex) { ex.adet += fr.out; ex.firm = [ex.firm, fr.firm].filter(Boolean).join(', '); } else g.rows.push({ ...r, n: fr.out, adet: fr.out, firm: fr.firm });
+      side.set(k, g);
+    }
+    const out = [];
+    for (const x of base) {
+      out.push(x);
+      const after = x.key === 'kesildi' ? 'kesim' : x.key === 'dikildi' ? 'dikim' : x.key === 'paket' ? 'utupaket' : null;
+      if (after) for (const g of side.values()) if (g.from === after) out.push({ ...g, foys: g.rows.length, adet: g.rows.reduce((t, r) => t + r.adet, 0) });
+    }
+    return out;
   }
   function flowStrip() {
     const data = flowData(); const sel = data.find((x) => x.key === S.flowSel);
     return el('section', { class: 'panel', 'aria-label': 'Mal nerede' },
       el('div', { class: 'row between' }, el('h2', {}, 'Mal nerede'), el('span', { class: 'small muted' }, 'Satıra dokunun: föyler')),
-      el('div', { class: 'flow-rows' }, data.map((x) => el('button', { type: 'button', id: 'fl-' + x.key, class: 'flow-row' + (x.foys ? ' has' : '') + (sel === x ? ' on' : ''), 'aria-pressed': String(sel === x),
+      el('div', { class: 'flow-rows' }, data.map((x) => el('button', { type: 'button', id: 'fl-' + x.key, class: 'flow-row' + (x.foys ? ' has' : '') + (x.sideOf ? ' side' : '') + (sel === x ? ' on' : ''), 'aria-pressed': String(sel === x),
         onclick: () => { S.flowSel = sel === x ? null : x.key; render(); } },
         el('span', { class: 'fl-l' }, x.label), el('b', {}, fmt(x.adet)), el('span', { class: 'fl-s' }, x.foys ? `${x.foys} föy` : '')))),
       sel ? el('div', { style: 'display:grid;gap:6px;margin-top:10px' }, el('h3', {}, `${sel.label}: ${fmt(sel.adet)} adet`),
-        sel.rows.length ? el('ul', { class: 'flow-list' }, sel.rows.map((r) => el('li', {}, el('a', { href: '#foy-' + r.id }, foyTitle(r.f) + (r.f.modelCode && r.f.partyNo ? ' · ' + r.f.modelCode : '')), el('span', { class: 'num' }, fmt(r.adet) + ' adet'))))
+        sel.rows.length ? el('ul', { class: 'flow-list' }, sel.rows.map((r) => el('li', {}, el('a', { href: '#foy-' + r.id }, foyTitle(r.f) + (r.f.modelCode && r.f.partyNo ? ' · ' + r.f.modelCode : '') + (r.firm ? ' · ' + r.firm : '')), el('span', { class: 'num' }, fmt(r.adet) + ' adet'))))
           : el('p', { class: 'small muted' }, 'Bu aşamada föy yok.')) : null);
   }
   function todayLine() {
     const t = todayIso(), today = (x) => localDay(x.at) === t;
     const mv = S.hareketler.filter(today), sv = S.sevkler.filter(today);
     const sumSt = (k) => mv.filter((m) => stageOf(m) === k).reduce((a, m) => a + (Number(m.good) || 0) + (Number(m.defect) || 0), 0);
-    const atolye = (dir) => sv.filter((x) => x.process === 'Atölye' && (dir === 'gonder' ? x.dir === 'gonder' : x.dir !== 'gonder')).reduce((a, x) => a + (Number(x.qty) || 0) + (dir === 'gonder' ? 0 : Number(x.defect) || 0), 0);
-    const parts = [[sumSt('kesim'), 'kesildi'], [atolye('gonder'), 'atölyeye gitti'], [atolye('gel'), 'atölyeden geldi'], [sumSt('dikim'), 'dikildi'], [sumSt('depo'), 'depoya girdi'], [sumSt('sevk'), 'sevk edildi']].filter(([n]) => n);
+    const fz = (p, dir) => sv.filter((x) => x.process === p && (dir === 'gonder' ? x.dir === 'gonder' : x.dir !== 'gonder')).reduce((a, x) => a + (Number(x.qty) || 0) + (dir === 'gonder' ? 0 : Number(x.defect) || 0), 0);
+    const fparts = FASON.flatMap((p) => [[fz(p, 'gonder'), `${F_E[p] || p} gitti`], [fz(p, 'gel'), `${F_DEN[p] || p} geldi`]]);
+    const parts = [[sumSt('kesim'), 'kesildi'], ...fparts, [sumSt('dikim'), 'dikildi'], [sumSt('depo'), 'depoya girdi'], [sumSt('sevk'), 'sevk edildi']].filter(([n]) => n);
     return el('div', { class: 'today', 'aria-label': 'Bugün' }, el('b', {}, 'Bugün: '),
       parts.length ? parts.map(([n, w], i) => [i ? ' · ' : '', el('span', {}, `${fmt(n)} ${w}`)]) : el('span', { class: 'muted' }, 'henüz kayıt girilmedi.'));
   }
