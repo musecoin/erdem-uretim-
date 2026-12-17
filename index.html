@@ -1713,14 +1713,14 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     return [...m.values()];
   }
   /** Kesim fazlası engel değildir: kayıt yapılır, kartta uyarı çıkar; Yönetim ekranında da görünür. */
-  async function finishCut(id, done, plan) {
+  async function finishCut(id, done, plan, left) {
     if (S.saving) return;
     if (S.drafts['kb-ok'] !== id) { S.drafts['kb-ok'] = id; render(); return; }
     delete S.drafts['kb-ok']; S.saving = true; render();
     try {
       const prev = S.kesimOnay.get(id) || {};
       await S.db.collection('kesimOnay').doc(id).set({ ...prev, kesimBitti: nowIso(), bitirenRol: roleName() });
-      await logHistory(id, 'kesim.bitti', `Kesim bitirildi: kesilen ${fmt(done)}, föyde ${fmt(plan)} (${fmt(plan - done)} eksik)`);
+      await logHistory(id, 'kesim.bitti', `Kesim bitirildi: kesilen ${fmt(done)}, föyde ${fmt(plan)} (kesilmeyen ${fmt(left)})`);
       S.saving = false; setMsg('st-kesim', `${foyTitle(S.foyler.get(id) || {})}: kesim bitirildi, kesilen ${fmt(done)} adetle devam ediyor.`);
     } catch (e) { S.saving = false; setMsg('st-kesim', writeErr(e), true); }
   }
@@ -1762,7 +1762,9 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const work = activeFoys().map(([id, f]) => { const p = pipeline(id); return { id, f, p, st: p.stages.find((s) => s.key === stageKey) }; })
       .filter(({ id, p, st }) => stageKey !== 'kesim' || S.kesimOnay.has(id) || movesOf(id).some((m) => stageOf(m) === 'kesim'))
       .filter(({ id }) => stageKey !== 'kesim' || !(S.kesimOnay.get(id) || {}).kesimBitti)
-      .filter(({ p, st }) => (st.free ? ['Yeni', 'Kesim'].includes(p.current) : st.input > 0 && st.remaining > 0))
+      // kesim: renklerden biri bile bitmediyse föy listede kalır (fazla kesilen renk toplamı doldursa da); "Kesim bitti" ile kapanır
+      .filter(({ id, p, st }) => (stageKey === 'kesim' && !st.free ? cutTotals(id, stationRows(id, 'kesim').rows).some((t) => t.done < t.plan)
+        : st.free ? ['Yeni', 'Kesim'].includes(p.current) : st.input > 0 && st.remaining > 0))
       .sort((a, b) => String(a.f.dueDate || '9999').localeCompare(String(b.f.dueDate || '9999')));
     return el('div', { style: 'display:grid;gap:14px' },
       el('div', {}, el('h1', {}, label), el('p', { class: 'muted small' }, work.length ? `${work.length} föy bekliyor.` : ''),
@@ -1831,10 +1833,11 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         el('button', { class: 'btn', id: `k-${id}-save`, disabled: !!err || S.saving || !(pq.value > 0), onclick: () => saveStation(id, stageKey, color, size === '-' ? '' : size, pastal) }, S.saving ? 'Kaydediliyor…' : 'Kaydet')) : null,
       err ? el('div', { class: 'status-line bad', role: 'alert' }, err) : over ? el('div', { class: 'status-line wrn', role: 'status' }, over) : null,
       kesim && canWrite() && S.kesimOnay.has(id) ? (() => { const tt = cutTotals(id, rows); const plan = tt.reduce((a, t) => a + t.plan, 0), done = tt.reduce((a, t) => a + t.done, 0);
-        if (!done || done >= plan) return null; const ask = S.drafts['kb-ok'] === id;
+        const left = tt.reduce((a, t) => a + Math.max(0, t.plan - t.done), 0);
+        if (!done || !left) return null; const ask = S.drafts['kb-ok'] === id;
         return el('div', { class: 'row', style: 'gap:8px;align-items:center' },
-          el('button', { class: 'btn ghost', id: 'kb-' + id, disabled: S.saving, onclick: () => finishCut(id, done, plan) }, ask ? 'Eminim, kesim bitti' : 'Kesim bitti (eksik kesildi)'),
-          el('span', { class: 'small muted' }, ask ? `Kalan ${fmt(plan - done)} adet kesilmeyecek; föy kesilen ${fmt(done)} adetle devam eder.` : `Kesilen ${fmt(done)} / föyde ${fmt(plan)}`)); })() : null);
+          el('button', { class: 'btn ghost', id: 'kb-' + id, disabled: S.saving, onclick: () => finishCut(id, done, plan, left) }, ask ? 'Eminim, kesim bitti' : 'Kesim bitti (eksik kesildi)'),
+          el('span', { class: 'small muted' }, ask ? `Kalan ${fmt(left)} adet kesilmeyecek; föy kesilen ${fmt(done)} adetle devam eder.` : `Kesilen ${fmt(done)} / föyde ${fmt(plan)}`)); })() : null);
   }
 
   // ================================================================ Sevkiyat: fason giden / gelen
