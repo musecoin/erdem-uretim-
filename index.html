@@ -447,12 +447,14 @@ tr.void td { color: var(--muted) }
       st.home = st.goodRaw - nextInhouse - sentOut + sideBack;
     });
     const shipped = out[out.length - 1].good;
-    const orderTotal = kesimPlan ? Math.max(secTotal(kesimPlan), out[0].good + out[0].defect) : out[0].good + out[0].defect; // kesilen adet (fazla kesim dahil)
+    // gerçek adet = kesilen mal; föydeki adet yalnız kesim için istenen (planTotal)
+    const orderTotal = out[0].good + out[0].defect;
+    const planTotal = cut ? secTotal(cut) : null;
     const started = out.some((r) => r.count > 0);
     let current = 'Yeni';
     if (started) { const last = [...out].reverse().find((r) => r.count > 0); current = last.label; }
     if (shipped > 0 && out.every((r) => r.remaining <= 0 && r.fasonda <= 0)) current = 'Tamamlandı';
-    return { stages: out, orderTotal, shipped, current, progress: orderTotal ? Math.min(1, shipped / orderTotal) : 0 };
+    return { stages: out, orderTotal, planTotal, shipped, current, progress: orderTotal ? Math.min(1, shipped / orderTotal) : 0 };
   }
 
   /** Over-consumption per stage and per stage·colour: key → { amount, text }. */
@@ -1072,7 +1074,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
             el('td', { class: 'n' + (s.defect ? ' wrn' : '') }, fmt(s.defect)), el('td', { class: 'n' + (s.fasonda > 0 ? ' wrn' : '') }, s.fason ? fmt(s.fasonda) : '—'), el('td', { class: 'n' + (s.remaining < 0 ? ' bad' : '') }, fmt(s.remaining)),
             el('td', { class: 'n' }, el('span', { class: 'pct' }, el('i', { style: `width:${Math.min(100, pct)}%` })), '%' + pct),
             el('td', {}, el('span', { class: 'pill ' + (state === 'Tamamlandı' ? 'done' : state === 'Aşım' ? 'err' : state === 'Devam ediyor' ? 'go' : '') }, state))); })))),
-      el('p', { class: 'muted small' }, `Gelen: kesimde föydeki kesim adedi (tablo yoksa Kesimhane kaydı), sonraki aşamalarda bir önceki aşamanın sağlam çıkışı. Sağlam: içeride yapılan + fasondan dönen + tamir edilen. Tamamlanma = (sağlam + hatalı) ÷ gelen. Kesilen ${fmt(p.orderTotal)} · sevk edilen ${fmt(p.shipped)}.`));
+      el('p', { class: 'muted small' }, `Gelen: kesimde föyde istenen adet (kesim bitince ya da tablo yoksa kesilen adet), sonraki aşamalarda bir önceki aşamanın sağlam çıkışı. Sağlam: içeride yapılan + fasondan dönen + tamir edilen. Tamamlanma = (sağlam + hatalı) ÷ gelen. Kesilen ${fmt(p.orderTotal)} · sevk edilen ${fmt(p.shipped)}.`));
 
     const fab = stockBalance(id).filter((b) => isFabric(b, f));
     const toStock = () => { S.foyTab = 'stok'; S.drafts['s-mat'] = S.drafts['s-mat'] ?? (f.fabric || 'Kumaş'); render(); document.getElementById('islemler')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
@@ -2000,7 +2002,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
       el('div', { class: 'st-head sh' }, sheetBlock(id, f), foyThumb(f),
         el('div', { style: 'min-width:0;flex:1' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')),
-          el('div', { class: 'small muted' }, `Kesilen ${fmt(pipeline(id).orderTotal)} adet`),
+          (() => { const p = pipeline(id); return el('div', { class: 'small muted' }, `Kesilen ${fmt(p.orderTotal)} adet${p.planTotal != null ? ` · föyde istenen ${fmt(p.planTotal)}` : ''}`); })(),
           S.kesimOnay.has(id) ? el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px' },
               el('span', { class: 'chip ok', style: 'display:inline-flex' }, `✓ Kesime gönderildi · ${fmtTime(S.kesimOnay.get(id).at)}`),
               movesOf(id).some((m) => stageOf(m) === 'kesim') ? el('span', { class: 'small muted' }, 'Kesim başladı; geri alınamaz')
