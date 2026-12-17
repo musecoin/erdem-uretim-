@@ -290,7 +290,7 @@ tr.void td { color: var(--muted) }
   const FASON = ['Atölye', 'Ütü-Paket', 'Baskı', 'Nakış', 'Biyeci', 'Yakacı', 'Yıkamacı', 'Patçı', 'Laminasyoncu'];
   const FASON_FROM = { kesim: 'Kesimden', dikim: 'Dikimden' };
   // Planlama orders accessories and iron/pack materials per föy; Depo's receipts close them.
-  const AKSESUAR = ['Fermuar', 'Düğme', 'Jelatin', 'Etiket', 'Ekstrafor', 'Tela'];
+  const AKSESUAR = ['Fermuar', 'Düğme', 'Jelatin', 'Etiket', 'Ekstrafor', 'Tela', 'Biye'];
   const MAT_GROUPS = { 'Aksesuar': AKSESUAR, 'Ütü-Paket': ['Poşet', 'Koli', 'Askı', 'Karton', 'Barkod etiketi', 'Koli bandı'] };
   // Yönetim's menu; yeni / uretim / uyarilar stay reachable by link but are not repeated in the menu
   const VIEWS = [['panel', 'Üretim durumu'], ['foyler', 'Föyler'], ['roller', 'Roller']];
@@ -1023,7 +1023,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const bal = stockBalance(foyId); const out = new Map();
     for (const o of S.malzSip.filter((x) => x.foyId === foyId)) {
       const k = norm(o.material) + '|' + o.unit;
-      const r = out.get(k) || { group: o.group, material: o.material, unit: o.unit, ordered: 0, firms: [], since: null };
+      const r = out.get(k) || { group: o.group, material: o.material, base: o.base || o.material, color: o.color || null, unit: o.unit, ordered: 0, firms: [], since: null };
       r.ordered = r3(r.ordered + (Number(o.qty) || 0));
       const live = Number(o.qty) > 0 && !S.malzSip.some((x) => x.reverses === o.id);
       if (live && o.firm && !r.firms.some((x) => norm(x) === norm(o.firm))) r.firms.push(o.firm);
@@ -1130,7 +1130,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         return b && b.kalan < 0 ? `İptal edilemez: ${x.material} stoğu ${fmt(b.kalan)} ${x.unit} olur (bu girişten sonra çıkış yapılmış). Önce çıkış kaydını iptal edin.` : null; } },
     malzeme: { col: 'malzemeSiparisleri', title: 'Malzeme siparişi', rows: (id) => S.malzSip.filter((x) => x.foyId === id), set: (id, rows) => { S.malzSip = [...S.malzSip.filter((x) => x.foyId !== id), ...rows]; },
       what: (x) => `${x.group}: ${fmt(Math.abs(Number(x.qty)))} ${x.unit} ${x.material} · ${x.firm || 'firma yok'}`,
-      rev: (x) => ({ foyId: x.foyId, group: x.group, material: x.material, firm: x.firm || null, unit: x.unit, qty: -(Number(x.qty) || 0) }), problem: () => null },
+      rev: (x) => ({ foyId: x.foyId, group: x.group, material: x.material, base: x.base || null, color: x.color || null, firm: x.firm || null, unit: x.unit, qty: -(Number(x.qty) || 0) }), problem: () => null },
     fason: { col: 'sevkler', title: 'Fason kaydı', rows: (id) => S.sevkler.filter((x) => x.foyId === id), set: (id, rows) => { S.sevkler = [...S.sevkler.filter((x) => x.foyId !== id), ...rows]; },
       what: (x) => `${x.process} · ${x.firm}: ${x.dir === 'gonder' ? `${fmt(Math.abs(Number(x.qty)))} gönderildi` : `${fmt(Math.abs(Number(x.qty)))} sağlam${Number(x.defect) ? `, ${fmt(Math.abs(Number(x.defect)))} hatalı` : ''} teslim alındı`}`,
       rev: (x) => ({ foyId: x.foyId, dir: x.dir, process: x.process, firm: x.firm, from: x.from, color: x.color || null, qty: -(Number(x.qty) || 0), defect: -(Number(x.defect) || 0) }),
@@ -2014,8 +2014,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const px = 'm-' + id; const img = imgUrl(f.modelImageUrl); const orders = materialOrders(id);
     const group = S.drafts[px + '-grp'] || 'Aksesuar';
     // Aksesuar: the six items are always listed, ordered or not; Ütü-Paket: what was ordered
-    const aks = AKSESUAR.map((name) => { const os = orders.filter((o) => o.group === 'Aksesuar' && norm(o.material) === norm(name)); return { name, os }; });
-    const other = orders.filter((o) => !(o.group === 'Aksesuar' && AKSESUAR.some((n) => norm(n) === norm(o.material))));
+    const aks = AKSESUAR.map((name) => { const os = orders.filter((o) => o.group === 'Aksesuar' && norm(o.base) === norm(name)); return { name, os }; });
+    const other = orders.filter((o) => !(o.group === 'Aksesuar' && AKSESUAR.some((n) => norm(n) === norm(o.base))));
     const orow = (o) => [el('td', { style: 'white-space:normal' }, o.firms.join(', ') || el('span', { class: 'muted' }, '—')), el('td', { class: 'n' }, `${fmt(o.ordered)} ${o.unit}`), el('td', { class: 'n' }, fmt(o.received)),
       el('td', { class: 'n' + (o.missing ? ' wrn' : ' ok') }, o.missing ? fmt(o.missing) : '✓')];
     const sel = (key, opts, def) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; render(); } }, opts.map((o) => el('option', { value: o, selected: (S.drafts[key] || def) === o }, o)));
@@ -2034,15 +2034,17 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
       el('h3', {}, 'Aksesuar'),
       el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Aksesuar' },
         el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
-        el('tbody', {}, aks.flatMap(({ name, os }) => os.length ? os.map((o) => el('tr', {}, el('td', {}, name), ...orow(o)))
+        el('tbody', {}, aks.flatMap(({ name, os }) => os.length ? os.map((o) => el('tr', {}, el('td', {}, name, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o)))
           : [el('tr', {}, el('td', {}, name), el('td', { colspan: '4', class: 'muted small' }, 'Sipariş verilmedi'))])))),
       other.length ? [el('h3', {}, 'Ütü-Paket ve diğer'), el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Ütü-Paket' },
         el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
-        el('tbody', {}, other.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.material), ...orow(o))))))] : null,
+        el('tbody', {}, other.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.base, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o))))))] : null,
       canWrite() ? el('div', { class: 'st-form' },
         field('Grup', sel(px + '-grp', Object.keys(MAT_GROUPS), 'Aksesuar')),
         group === 'Aksesuar' ? field('Malzeme', sel(px + '-amat', AKSESUAR, AKSESUAR[0]))
           : field('Malzeme', draftInput(px + '-mat', { list: 'dl-' + group, placeholder: 'örn. Poşet', maxlength: '120' })),
+        field('Renk', sel(px + '-col', ['Renksiz', ...foyColors(id), 'Diğer renk'], 'Renksiz')),
+        S.drafts[px + '-col'] === 'Diğer renk' ? field('Renk adı', draftInput(px + '-colx', { placeholder: 'örn. Ekru', maxlength: '40' })) : null,
         field('Firma', draftInput(px + '-firm', { list: 'dl-firma', placeholder: 'Tedarikçi firma', maxlength: '80' })),
         field('Miktar', draftInput(px + '-qty', { inputmode: 'decimal', placeholder: '0' })),
         field('Birim', sel(px + '-unit', ['adet', 'm', 'kg', 'top'], 'adet')),
@@ -2077,11 +2079,14 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const firm = String(S.drafts[px + '-firm'] || '').trim();
     if (!mat) return setMsg(px, 'Malzeme adını yazın.', true);
     if (!firm) return setMsg(px, 'Firma adını yazın.', true);
+    const csel = S.drafts[px + '-col'] || 'Renksiz', color = csel === 'Diğer renk' ? String(S.drafts[px + '-colx'] || '').trim().slice(0, 40) : csel === 'Renksiz' ? '' : csel;
+    if (csel === 'Diğer renk' && !color) return setMsg(px, 'Renk adını yazın.', true);
+    const full = color ? `${mat.slice(0, 100)} · ${color}` : mat.slice(0, 120);
     const pa = parseAmount(S.drafts[px + '-qty'], unit); if (pa.error) return setMsg(px, `Miktar ${pa.error}.`, true);
     if (S.saving) return; S.saving = true; render();
     try {
-      await S.db.collection('malzemeSiparisleri').doc(rid()).set({ foyId, group, material: mat.slice(0, 120), firm: firm.slice(0, 80), qty: pa.value, unit, at: nowIso(), role: roleName(), uid: S.uid || null });
-      await logHistory(foyId, 'malzeme.siparis', `${group} siparişi: ${fmt(pa.value)} ${unit} ${mat} · ${firm}`);
+      await S.db.collection('malzemeSiparisleri').doc(rid()).set({ foyId, group, material: full, base: mat.slice(0, 120), color: color || null, firm: firm.slice(0, 80), qty: pa.value, unit, at: nowIso(), role: roleName(), uid: S.uid || null });
+      await logHistory(foyId, 'malzeme.siparis', `${group} siparişi: ${fmt(pa.value)} ${unit} ${full} · ${firm}`);
       delete S.drafts[px + '-qty']; delete S.drafts[px + '-mat']; S.saving = false; setMsg(px, 'Sipariş kaydedildi.');
     } catch (e) { S.saving = false; setMsg(px, writeErr(e), true); }
   }
@@ -2102,7 +2107,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
           (() => { const wait = materialOrders(id).filter((o) => o.missing > 0); return wait.length ? el('div', { class: 'notice', role: 'note' }, el('b', {}, 'Planlamadan beklenen: '), wait.map((o) => `${o.material} ${fmt(o.missing)} ${o.unit}`).join(' · ')) : null; })(),
           canWrite() ? el('div', { class: 'st-form' },
             field('Tür', sel(px + '-type', ['Giriş', 'Çıkış', 'İade', 'Fire'], 'Giriş', STOCK_LABEL)),
-            field('Malzeme', draftInput(px + '-mat', { placeholder: 'örn. kumaş, etiket' }, f.fabric || '')),
+            field('Malzeme', draftInput(px + '-mat', { placeholder: 'örn. kumaş, etiket', list: 'dl-mat-' + id }, f.fabric || '')),
+            el('datalist', { id: 'dl-mat-' + id }, [...new Set([f.fabric, ...materialOrders(id).map((o) => o.material)].filter(Boolean))].map((x) => el('option', { value: x }))),
             field('Miktar', draftInput(px + '-qty', { inputmode: 'decimal', placeholder: '0' })),
             field('Birim', sel(px + '-unit', ['kg', 'm', 'adet', 'top'], 'kg')),
             el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => addStock(id, px, px) }, 'Kaydet')) : null,
