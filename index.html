@@ -401,7 +401,8 @@ tr.void td { color: var(--muted) }
    */
   function pipeline(id, movesOverride, fasonOverride, hataOverride) {
     const { cut } = orderSections(id);
-    const kesimPlan = cut;
+    // "Kesim bitti" denmişse plan aranmaz: hesap kesilen adetle devam eder (az kesim)
+    const kesimPlan = cut && !(S.kesimOnay.get(id) || {}).kesimBitti ? cut : null;
     const moves = (movesOverride || movesOf(id)).filter((m) => stageOf(m));
     const fz = fasonOverride || S.sevkler.filter((x) => x.foyId === id);
     const hz = hataOverride || S.hatalar.filter((x) => x.foyId === id);
@@ -419,7 +420,8 @@ tr.void td { color: var(--muted) }
       const defect = sum(ms, (m) => m.defect) + sum(done, (x) => x.defect) + sideBad - tamir;
       const fasonda = sum(sent, (x) => x.qty) - sum(done, (x) => x.qty) - sum(done, (x) => x.defect);
       const free = !prev && !kesimPlan;
-      const input = prev ? prev.good : kesimPlan ? secTotal(kesimPlan) : sum(ms, (m) => m.good) + sum(ms, (m) => m.defect);
+      // kesim: föydeki adetten fazla kesilebilir; fazlası da sonraki aşamalara gelen sayılır
+      const input = prev ? prev.good : kesimPlan ? Math.max(secTotal(kesimPlan), sum(ms, (m) => Number(m.good) || 0) + sum(ms, (m) => Number(m.defect) || 0)) : sum(ms, (m) => m.good) + sum(ms, (m) => m.defect);
       // colour level only when every record feeding and filling this stage names a colour
       const colorKnown = (prev ? prev.colorKnown : true) && ms.every((m) => m.color) && done.every((x) => x.color) && side.every((x) => x.color || !Number(x.defect)) && !tamir;
       const colors = new Map();
@@ -430,6 +432,7 @@ tr.void td { color: var(--muted) }
         for (const m of ms) add(m.color, Number(m.good) || 0, Number(m.defect) || 0);
         for (const x of done) add(x.color, Number(x.qty) || 0, Number(x.defect) || 0);
         for (const x of side) if (Number(x.defect)) add(x.color, -(Number(x.defect) || 0), Number(x.defect) || 0);
+        if (!prev && kesimPlan) for (const c of colors.values()) c.input = Math.max(c.input, c.good + c.defect);
       }
       const colorsOut = new Map([...colors].map(([k, c]) => [k, { color: c.color, qty: c.good }]));
       const row = { ...st, input, good, goodRaw, defect, fasonda, tamir, fire, pendingDefect: Math.max(0, defect - fire), remaining: input - good - defect,
@@ -444,7 +447,7 @@ tr.void td { color: var(--muted) }
       st.home = st.goodRaw - nextInhouse - sentOut + sideBack;
     });
     const shipped = out[out.length - 1].good;
-    const orderTotal = kesimPlan ? secTotal(kesimPlan) : out[0].good + out[0].defect; // kesilen adet
+    const orderTotal = kesimPlan ? Math.max(secTotal(kesimPlan), out[0].good + out[0].defect) : out[0].good + out[0].defect; // kesilen adet (fazla kesim dahil)
     const started = out.some((r) => r.count > 0);
     let current = 'Yeni';
     if (started) { const last = [...out].reverse().find((r) => r.count > 0); current = last.label; }
@@ -486,6 +489,7 @@ tr.void td { color: var(--muted) }
     const p = pipeline(id, movesOverride); const st = p.stages.find((s) => s.key === stageKey);
     if (!st) return 'Aşama seçin.';
     if (st.free) return null; // föyde kesim tablosu yok: kesilen adet Kesimhane kaydından gelir
+    if (st.key === 'kesim') return null; // kesim föydeki adetten fazla olabilir: kayıt yapılır, uyarı ayrıca gösterilir
     if (!st.input) return `${st.label} aşamasına henüz adet gelmedi; önce önceki aşamayı kaydedin.`;
     if (st.good + st.defect + good + defect > st.input) return `${st.label}: bu aşamaya gelen ${fmt(st.input)} adet; kayıtlı ${fmt(st.good + st.defect)} ile bu kayıt toplamı ${fmt(st.good + st.defect + good + defect)} olur. Kalan en fazla ${fmt(st.remaining)}.`;
     const i = p.stages.indexOf(st); const pv = i > 0 ? p.stages[i - 1] : null;
@@ -516,6 +520,7 @@ tr.void td { color: var(--muted) }
       for (const l of arr(s.lines)) { const k = norm(l.color) + '|' + norm(l.size); seen.set(k, (seen.get(k) || 0) + 1); }
       for (const [k, n] of seen) if (n > 1) { const l = arr(s.lines).find((x) => norm(x.color) + '|' + norm(x.size) === k); add('warn', 'foy', 'Planlama', `"${s.title}": ${l.color}${l.size ? ' ' + l.size : ''} ${n} satırda geçiyor (ayrı lot/pastal olabilir).`); }
     }
+    if (cut) { const { rows: kr } = stationRows(id, 'kesim'); for (const t of cutTotals(id, kr)) if (t.plan > 0 && t.done > t.plan) add('warn', 'adet', 'Planlama', `Kesim fazlası: ${t.color} föyde ${fmt(t.plan)}, kesilen ${fmt(t.done)} (${fmt(t.done - t.plan)} fazla). Doğruysa bilgi içindir; föy adedi gerekiyorsa düzeltilir.`); }
     const ratios = arr(orderOf(id).sizes).filter((z) => typeof z.ratio === 'number' && z.ratio > 0);
     const rt = ratios.reduce((a, z) => a + z.ratio, 0);
     if (rt && cut) for (const l of arr(cut.lines)) if (!l.size && (Number(l.quantity) || 0) % rt) add('info', 'foy', 'Planlama', `${l.color} ${fmt(l.quantity)} adet beden oranına tam bölünmüyor; ${(Number(l.quantity) || 0) % rt} adet bedene dağıtılmalı.`);
@@ -1242,6 +1247,9 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       S.siparisler.has(id) && canWrite() ? el('div', { style: 'display:grid;gap:8px' }, el('h3', {}, 'Föyü düzelt'),
         el('p', { class: 'muted small' }, 'Parti no, model, tarihler, bedenler, renk ve adet tabloları. Kayıt girilmiş renk ve beden föyden çıkarılamaz.'),
         el('div', { class: 'row' }, el('button', { class: 'btn', id: 'fe-open', onclick: () => { S.editFoy = draftFromFoy(id); clearSectionDrafts(true); window.scrollTo(0, 0); render(); } }, 'Föy bilgilerini ve tablolarını düzelt'))) : null,
+      (S.kesimOnay.get(id) || {}).kesimBitti && canWrite() ? el('div', { style: 'display:grid;gap:8px' }, el('h3', {}, 'Kesim'),
+        el('p', { class: 'muted small' }, `Kesim ${fmtTime(S.kesimOnay.get(id).kesimBitti)} tarihinde bitirildi; föy kesilen adetle devam ediyor.`),
+        el('div', { class: 'row' }, el('button', { class: 'btn ghost', id: 'kb-reopen', disabled: S.saving, onclick: () => reopenCut(id) }, 'Kesimi yeniden aç'), msgLine('admin'))) : null,
       canWrite() ? photoPanel(id) : null,
       colorFixPanel(id),
       S.canEdit ? el('div', { style: 'display:grid;gap:12px' }, el('h3', {}, 'Arşiv'),
@@ -1702,18 +1710,41 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     for (const mv of (movesOverride || movesOf(id)).filter((x) => stageOf(x) === 'kesim')) { const t = m.get(norm(mv.color)); if (t) t.done += (Number(mv.good) || 0) + (Number(mv.defect) || 0); }
     return [...m.values()];
   }
+  /** Kesim fazlası engel değildir: kayıt yapılır, kartta uyarı çıkar; Yönetim ekranında da görünür. */
+  async function finishCut(id, done, plan) {
+    if (S.saving) return;
+    if (S.drafts['kb-ok'] !== id) { S.drafts['kb-ok'] = id; render(); return; }
+    delete S.drafts['kb-ok']; S.saving = true; render();
+    try {
+      const prev = S.kesimOnay.get(id) || {};
+      await S.db.collection('kesimOnay').doc(id).set({ ...prev, kesimBitti: nowIso(), bitirenRol: roleName() });
+      await logHistory(id, 'kesim.bitti', `Kesim bitirildi: kesilen ${fmt(done)}, föyde ${fmt(plan)} (${fmt(plan - done)} eksik)`);
+      S.saving = false; setMsg('st-kesim', `${foyTitle(S.foyler.get(id) || {})}: kesim bitirildi, kesilen ${fmt(done)} adetle devam ediyor.`);
+    } catch (e) { S.saving = false; setMsg('st-kesim', writeErr(e), true); }
+  }
+  async function reopenCut(id) {
+    if (S.saving) return; S.saving = true; render();
+    try {
+      const { kesimBitti, bitirenRol, ...rest } = S.kesimOnay.get(id) || {};
+      await S.db.collection('kesimOnay').doc(id).set(rest);
+      await logHistory(id, 'kesim.ac', 'Kesim yeniden açıldı');
+      S.saving = false; setMsg('admin', 'Kesim yeniden açıldı; föy Kesimhane ekranına döndü.');
+    } catch (e) { S.saving = false; setMsg('admin', writeErr(e), true); }
+  }
+  function cutOverWarn(id, color, size, qty) {
+    if (!color || !(qty > 0)) return null;
+    const { rows } = stationRows(id, 'kesim'); if (!rows.some((x) => x.plan != null)) return null;
+    const t = cutTotals(id, rows).find((x) => norm(x.color) === norm(color));
+    if (t && t.done + qty > t.plan) return `Föyde ${t.color} ${fmt(t.plan)} adet; bu kayıtla kesilen ${fmt(t.done + qty)} olur (${fmt(t.done + qty - t.plan)} fazla). Doğruysa kaydedebilirsiniz.`;
+    const r = size ? rows.find((x) => norm(x.color) === norm(color) && x.size === size) : null;
+    if (r && r.plan != null && r.done + qty > r.plan) return `Föyde ${color} ${r.size} ${fmt(r.plan)} adet; bu bedene girilen ${fmt(r.done + qty)} olur (${fmt(r.done + qty - r.plan)} fazla). Doğruysa kaydedebilirsiniz.`;
+    return null;
+  }
   function stationProblem(id, stageKey, color, size, qty, movesOverride) {
     const { rows } = stationRows(id, stageKey, movesOverride);
     const colors = [...new Set(rows.map((r) => r.color).filter(Boolean))];
     if (colors.length && !color) return 'Renk seçin.';
     if (!Number.isInteger(qty) || qty <= 0) return 'Adet 0\'dan büyük tam sayı olmalı.';
-    if (stageKey === 'kesim' && rows.some((x) => x.plan != null)) {
-      // beden isteğe bağlı: kontrol renk toplamına göre; beden seçildiyse o bedenin satırı da aşılmamalı
-      const t = cutTotals(id, rows, movesOverride).find((x) => norm(x.color) === norm(color));
-      if (t && t.done + qty > t.plan) return `${color}: kesilecek ${fmt(t.plan)}, kesilen ${fmt(t.done)}; en fazla ${fmt(Math.max(0, t.plan - t.done))} girilebilir.`;
-      const r = size ? rows.find((x) => norm(x.color) === norm(color) && x.size === size) : null;
-      if (r && r.plan != null && r.done + qty > r.plan) return `${color} ${r.size}: kesilecek ${fmt(r.plan)}, bu bedene girilen ${fmt(r.done)}; en fazla ${fmt(Math.max(0, r.plan - r.done))} girilebilir.`;
-    }
     return validateMove(id, stageKey, color || '', qty, 0, movesOverride);
   }
 
@@ -1728,6 +1759,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     if (loading() && !S.foyler.size) return waitBox();
     const work = activeFoys().map(([id, f]) => { const p = pipeline(id); return { id, f, p, st: p.stages.find((s) => s.key === stageKey) }; })
       .filter(({ id, p, st }) => stageKey !== 'kesim' || S.kesimOnay.has(id) || movesOf(id).some((m) => stageOf(m) === 'kesim'))
+      .filter(({ id }) => stageKey !== 'kesim' || !(S.kesimOnay.get(id) || {}).kesimBitti)
       .filter(({ p, st }) => (st.free ? ['Yeni', 'Kesim'].includes(p.current) : st.input > 0 && st.remaining > 0))
       .sort((a, b) => String(a.f.dueDate || '9999').localeCompare(String(b.f.dueDate || '9999')));
     return el('div', { style: 'display:grid;gap:14px' },
@@ -1750,6 +1782,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const size = sizes.includes(S.drafts[zKey]) ? S.drafts[zKey] : '';
     const pq = parseQty(S.drafts[qKey] ?? '');
     const err = S.drafts[qKey] == null || S.drafts[qKey] === '' ? null : pq.error ? `Adet ${pq.error}.` : stationProblem(id, stageKey, color, size === '-' ? '' : size, pq.value);
+    const over = kesim && !err ? cutOverWarn(id, color, size === '-' ? '' : size, pq.value) : null;
     const sel = (key, opts, cur, ph) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; if (key === cKey) delete S.drafts[zKey]; render(); } },
       el('option', { value: '' }, ph), opts.map(([v, t]) => el('option', { value: v, selected: v === cur }, t)));
     const showSize = rows.some((r) => r.size && r.size !== '-');
@@ -1794,7 +1827,12 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         showSize ? field(kesim ? 'Beden (isteğe bağlı)' : 'Beden', sel(zKey, sizes.map((z) => [z, z]), size, kesim ? 'Bedensiz' : color ? 'Seçin' : 'Önce renk')) : null,
         field('Adet', draftInput(qKey, { inputmode: 'numeric', placeholder: '0', onupdate: () => render() })),
         el('button', { class: 'btn', id: `k-${id}-save`, disabled: !!err || S.saving || !(pq.value > 0), onclick: () => saveStation(id, stageKey, color, size === '-' ? '' : size, pastal) }, S.saving ? 'Kaydediliyor…' : 'Kaydet')) : null,
-      err ? el('div', { class: 'status-line bad', role: 'alert' }, err) : null);
+      err ? el('div', { class: 'status-line bad', role: 'alert' }, err) : over ? el('div', { class: 'status-line wrn', role: 'status' }, over) : null,
+      kesim && canWrite() && S.kesimOnay.has(id) ? (() => { const tt = cutTotals(id, rows); const plan = tt.reduce((a, t) => a + t.plan, 0), done = tt.reduce((a, t) => a + t.done, 0);
+        if (!done || done >= plan) return null; const ask = S.drafts['kb-ok'] === id;
+        return el('div', { class: 'row', style: 'gap:8px;align-items:center' },
+          el('button', { class: 'btn ghost', id: 'kb-' + id, disabled: S.saving, onclick: () => finishCut(id, done, plan) }, ask ? 'Eminim, kesim bitti' : 'Kesim bitti (eksik kesildi)'),
+          el('span', { class: 'small muted' }, ask ? `Kalan ${fmt(plan - done)} adet kesilmeyecek; föy kesilen ${fmt(done)} adetle devam eder.` : `Kesilen ${fmt(done)} / föyde ${fmt(plan)}`)); })() : null);
   }
 
   // ================================================================ Sevkiyat: fason giden / gelen
