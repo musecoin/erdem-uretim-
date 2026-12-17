@@ -82,6 +82,8 @@ main.home { padding-block: 16px }
 .flow-row.has .fl-l { font-weight: 600 }
 .flow-row.has b { font-size: 1.15rem; font-weight: 700 }
 .flow-row.on { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 8px }
+.calc-line { grid-column: 1 / -1; padding: 8px 10px; border-radius: 8px; background: var(--chip); font-variant-numeric: tabular-nums }
+.calc-line.bad { color: var(--stamp) }
 .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px }
 @media (max-width: 640px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 .flow-box { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--muted); font: inherit; cursor: pointer; min-height: 76px }
@@ -1006,6 +1008,22 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   const STOCK_SIGN = { 'Giriş': 1, 'Çıkış': -1, 'İade': -1, 'Fire': -1 };
   const STOCK_LABEL = { 'Giriş': 'Giriş (depoya gelen)', 'Çıkış': 'Çıkış (kesime verilen)', 'İade': 'İade (tedarikçiye)', 'Fire': 'Fire' };
   const r3 = (n) => Math.round(n * 1000) / 1000;
+  const fmtTL = (n) => (Number.isFinite(n) ? n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺' : '—');
+  // Malzeme hesabı: ürün adedi × adet başına sarf → sipariş miktarı (cm → m, g → kg); × birim fiyat → tutar
+  const PER_TO = { cm: ['m', 0.01], m: ['m', 1], adet: ['adet', 1], g: ['kg', 0.001] };
+  const PER_DEFAULT = (mat) => (/biye|fermuar|ekstrafor|tela|şerit|lastik/i.test(mat || '') ? 'cm' : 'adet');
+  const numIn = (v) => { const t = String(v ?? '').trim().replace(/\s/g, ''); if (!t) return null; const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+  function matCalc(px) {
+    const pcs = numIn(S.drafts[px + '-pcs'] ?? S.drafts[px + '-pcs-def']), per = numIn(S.drafts[px + '-per']), price = numIn(S.drafts[px + '-price']);
+    const pu = S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def'] || 'adet';
+    const out = { pcs, per, price, pu, error: null };
+    if (Number.isNaN(pcs) || (pcs != null && !Number.isInteger(pcs))) out.error = 'Ürün adedi tam sayı olmalı.';
+    else if (Number.isNaN(per)) out.error = 'Ürün başına sarf geçersiz sayı.';
+    else if (Number.isNaN(price)) out.error = 'Birim fiyat geçersiz sayı.';
+    if (out.error) return out;
+    if (per != null && pcs != null) { const [u, k] = PER_TO[pu]; out.unit = u; out.qty = r3(pcs * per * k); }
+    return out;
+  }
   /** Balance per material + unit (units are never added together). */
   function stockBalance(foyId, rowsOverride) {
     const out = new Map();
@@ -1025,6 +1043,8 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       const k = norm(o.material) + '|' + o.unit;
       const r = out.get(k) || { group: o.group, material: o.material, base: o.base || o.material, color: o.color || null, unit: o.unit, ordered: 0, firms: [], since: null };
       r.ordered = r3(r.ordered + (Number(o.qty) || 0));
+      if (Number.isFinite(Number(o.total))) { r.total = Math.round(((r.total || 0) + Number(o.total)) * 100) / 100; }
+      if (Number(o.qty) > 0 && o.perPiece != null) r.perText = `${fmt(o.perPiece)} ${o.perUnit} × ${fmt(o.pieces)} ürün`;
       const live = Number(o.qty) > 0 && !S.malzSip.some((x) => x.reverses === o.id);
       if (live && o.firm && !r.firms.some((x) => norm(x) === norm(o.firm))) r.firms.push(o.firm);
       if (live && (!r.since || String(o.at) < r.since)) r.since = o.at;
@@ -1130,7 +1150,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         return b && b.kalan < 0 ? `İptal edilemez: ${x.material} stoğu ${fmt(b.kalan)} ${x.unit} olur (bu girişten sonra çıkış yapılmış). Önce çıkış kaydını iptal edin.` : null; } },
     malzeme: { col: 'malzemeSiparisleri', title: 'Malzeme siparişi', rows: (id) => S.malzSip.filter((x) => x.foyId === id), set: (id, rows) => { S.malzSip = [...S.malzSip.filter((x) => x.foyId !== id), ...rows]; },
       what: (x) => `${x.group}: ${fmt(Math.abs(Number(x.qty)))} ${x.unit} ${x.material} · ${x.firm || 'firma yok'}`,
-      rev: (x) => ({ foyId: x.foyId, group: x.group, material: x.material, base: x.base || null, color: x.color || null, firm: x.firm || null, unit: x.unit, qty: -(Number(x.qty) || 0) }), problem: () => null },
+      rev: (x) => ({ foyId: x.foyId, group: x.group, material: x.material, base: x.base || null, color: x.color || null, firm: x.firm || null, unit: x.unit, qty: -(Number(x.qty) || 0), total: Number.isFinite(Number(x.total)) && x.total != null ? -Number(x.total) : null }), problem: () => null },
     fason: { col: 'sevkler', title: 'Fason kaydı', rows: (id) => S.sevkler.filter((x) => x.foyId === id), set: (id, rows) => { S.sevkler = [...S.sevkler.filter((x) => x.foyId !== id), ...rows]; },
       what: (x) => `${x.process} · ${x.firm}: ${x.dir === 'gonder' ? `${fmt(Math.abs(Number(x.qty)))} gönderildi` : `${fmt(Math.abs(Number(x.qty)))} sağlam${Number(x.defect) ? `, ${fmt(Math.abs(Number(x.defect)))} hatalı` : ''} teslim alındı`}`,
       rev: (x) => ({ foyId: x.foyId, dir: x.dir, process: x.process, firm: x.firm, from: x.from, color: x.color || null, qty: -(Number(x.qty) || 0), defect: -(Number(x.defect) || 0) }),
@@ -2017,8 +2037,9 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const aks = AKSESUAR.map((name) => { const os = orders.filter((o) => o.group === 'Aksesuar' && norm(o.base) === norm(name)); return { name, os }; });
     const kumas = orders.filter((o) => o.group === 'Kumaş');
     const other = orders.filter((o) => o.group !== 'Kumaş' && !(o.group === 'Aksesuar' && AKSESUAR.some((n) => norm(n) === norm(o.base))));
-    const orow = (o) => [el('td', { style: 'white-space:normal' }, o.firms.join(', ') || el('span', { class: 'muted' }, '—')), el('td', { class: 'n' }, `${fmt(o.ordered)} ${o.unit}`), el('td', { class: 'n' }, fmt(o.received)),
-      el('td', { class: 'n' + (o.missing ? ' wrn' : ' ok') }, o.missing ? fmt(o.missing) : '✓')];
+    const orow = (o) => [el('td', { style: 'white-space:normal' }, o.firms.join(', ') || el('span', { class: 'muted' }, '—')), el('td', { class: 'n' }, `${fmt(o.ordered)} ${o.unit}`, o.perText ? el('div', { class: 'small muted' }, o.perText) : null), el('td', { class: 'n' }, fmt(o.received)),
+      el('td', { class: 'n' + (o.missing ? ' wrn' : ' ok') }, o.missing ? fmt(o.missing) : '✓'), el('td', { class: 'n' }, o.total ? fmtTL(o.total) : '—')];
+    const totalTL = orders.reduce((a, o) => a + (o.total || 0), 0);
     const sel = (key, opts, def) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; render(); } }, opts.map((o) => el('option', { value: o, selected: (S.drafts[key] || def) === o }, o)));
     return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
       el('div', { class: 'st-head sh' }, sheetBlock(id, f), foyThumb(f),
@@ -2033,16 +2054,17 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
             : canWrite() ? el('button', { class: 'btn', id: 'ko-' + id, style: 'margin-top:6px;min-height:40px', disabled: S.saving, onclick: () => sendToCut(id) }, 'Kesime gönder') : null),
         el('a', { href: '#foy-' + id, class: 'small' }, 'Föyü aç')),
       kumas.length ? [el('h3', {}, 'Kumaş'), el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Kumaş' },
-        el('thead', {}, el('tr', {}, el('th', {}, 'Kumaş'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
+        el('thead', {}, el('tr', {}, el('th', {}, 'Kumaş'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'), el('th', { class: 'n' }, 'Tutar'))),
         el('tbody', {}, kumas.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.base, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o))))))] : null,
       el('h3', {}, 'Aksesuar'),
       el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Aksesuar' },
-        el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
+        el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'), el('th', { class: 'n' }, 'Tutar'))),
         el('tbody', {}, aks.flatMap(({ name, os }) => os.length ? os.map((o) => el('tr', {}, el('td', {}, name, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o)))
-          : [el('tr', {}, el('td', {}, name), el('td', { colspan: '4', class: 'muted small' }, 'Sipariş verilmedi'))])))),
+          : [el('tr', {}, el('td', {}, name), el('td', { colspan: '5', class: 'muted small' }, 'Sipariş verilmedi'))])))),
       other.length ? [el('h3', {}, 'Ütü-Paket ve diğer'), el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Ütü-Paket' },
-        el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'))),
+        el('thead', {}, el('tr', {}, el('th', {}, 'Malzeme'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'), el('th', { class: 'n' }, 'Tutar'))),
         el('tbody', {}, other.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.base, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o))))))] : null,
+      totalTL ? el('p', { class: 'small', style: 'text-align:right;margin:0' }, 'Malzeme toplamı: ', el('b', {}, fmtTL(totalTL))) : null,
       canWrite() ? el('div', { class: 'st-form' },
         field('Grup', el('select', { id: px + '-grp', onchange: (e) => { S.drafts[px + '-grp'] = e.target.value; delete S.drafts[px + '-unit']; render(); } }, Object.keys(MAT_GROUPS).map((o) => el('option', { value: o, selected: group === o }, o)))),
         group === 'Aksesuar' ? field('Malzeme', sel(px + '-amat', AKSESUAR, AKSESUAR[0]))
@@ -2051,8 +2073,27 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
         field('Renk', sel(px + '-col', ['Renksiz', ...foyColors(id), 'Diğer renk'], 'Renksiz')),
         S.drafts[px + '-col'] === 'Diğer renk' ? field('Renk adı', draftInput(px + '-colx', { placeholder: 'örn. Ekru', maxlength: '40' })) : null,
         field('Firma', draftInput(px + '-firm', { list: 'dl-firma', placeholder: 'Tedarikçi firma', maxlength: '80' })),
-        field('Miktar', draftInput(px + '-qty', { inputmode: 'decimal', placeholder: '0' })),
-        field('Birim', sel(px + '-unit', group === 'Kumaş' ? ['top', 'kg', 'm'] : ['adet', 'm', 'kg', 'top'], group === 'Kumaş' ? 'top' : 'adet')),
+        (() => { // varsayılanlar: ürün adedi = seçili rengin kesilen adedi (yoksa föyde istenen); sarf birimi malzemeye göre
+          const col = S.drafts[px + '-col']; const tt = cutTotals(id, stationRows(id, 'kesim').rows);
+          const pick = col && col !== 'Renksiz' && col !== 'Diğer renk' ? tt.filter((t) => norm(t.color) === norm(col)) : tt;
+          const done = pick.reduce((a2, t) => a2 + t.done, 0), plan = pick.reduce((a2, t) => a2 + t.plan, 0);
+          S.drafts[px + '-pcs-def'] = String(done || plan || '');
+          const matNow = group === 'Aksesuar' ? (S.drafts[px + '-amat'] || AKSESUAR[0]) : group === 'Kumaş' ? 'kumaş' : S.drafts[px + '-mat'];
+          S.drafts[px + '-perunit-def'] = PER_DEFAULT(matNow);
+          const upd = () => { const c = matCalc(px); const o = document.getElementById(px + '-calc'); if (!o) return;
+            o.textContent = c.error || (c.qty != null ? `${fmt(c.pcs)} ürün × ${fmt(c.per)} ${c.pu} = ${fmt(c.qty)} ${c.unit}${c.price != null ? ` · × ${fmtTL(c.price)} = ${fmtTL(Math.round(c.qty * c.price * 100) / 100)}` : ''}` : 'Ürün başına sarfı yazarsanız sipariş miktarı kendiliğinden hesaplanır.');
+            o.className = 'calc-line small' + (c.error ? ' bad' : ''); const q = document.getElementById(px + '-qtyrow'); if (q) q.style.display = c.qty != null ? 'none' : 'contents'; };
+          setTimeout(upd);
+          return [
+            field(`Ürün adedi (${done ? 'kesilen' : 'föyde istenen'})`, draftInput(px + '-pcs', { inputmode: 'numeric', placeholder: '0', onupdate: upd }, S.drafts[px + '-pcs-def'])),
+            field('Ürün başına sarf', el('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:6px' }, draftInput(px + '-per', { inputmode: 'decimal', placeholder: 'örn. 45', onupdate: upd }),
+              el('select', { id: px + '-perunit', 'aria-label': 'Sarf birimi', onchange: (e) => { S.drafts[px + '-perunit'] = e.target.value; upd(); } },
+                Object.keys(PER_TO).map((u) => el('option', { value: u, selected: (S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def']) === u }, u))))),
+            el('div', { id: px + '-qtyrow', style: 'display:contents' },
+              field('Miktar', draftInput(px + '-qty', { inputmode: 'decimal', placeholder: '0' })),
+              field('Birim', sel(px + '-unit', group === 'Kumaş' ? ['top', 'kg', 'm'] : ['adet', 'm', 'kg', 'top'], group === 'Kumaş' ? 'top' : 'adet'))),
+            field('Birim fiyat (₺)', draftInput(px + '-price', { inputmode: 'decimal', placeholder: 'isteğe bağlı', onupdate: upd })),
+            el('div', { id: px + '-calc', class: 'calc-line small', 'aria-live': 'polite' })]; })(),
         el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => saveMatOrder(id, px) }, 'Sipariş ekle')) : null,
       msgLine(px));
   }
@@ -2087,12 +2128,18 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const csel = S.drafts[px + '-col'] || 'Renksiz', color = csel === 'Diğer renk' ? String(S.drafts[px + '-colx'] || '').trim().slice(0, 40) : csel === 'Renksiz' ? '' : csel;
     if (csel === 'Diğer renk' && !color) return setMsg(px, 'Renk adını yazın.', true);
     const full = color ? `${mat.slice(0, 100)} · ${color}` : mat.slice(0, 120);
-    const pa = parseAmount(S.drafts[px + '-qty'], unit); if (pa.error) return setMsg(px, `Miktar ${pa.error}.`, true);
+    const c = matCalc(px); if (c.error) return setMsg(px, c.error, true);
+    const useCalc = c.qty != null;
+    const pa = useCalc ? { value: c.qty } : parseAmount(S.drafts[px + '-qty'], unit); if (pa.error) return setMsg(px, `Miktar ${pa.error}; ya da ürün adedi ve adet başına sarfı yazın.`, true);
+    if (!(pa.value > 0)) return setMsg(px, 'Miktar 0 olamaz.', true);
+    const ounit = useCalc ? c.unit : unit;
+    const total = c.price != null ? Math.round(pa.value * c.price * 100) / 100 : null;
     if (S.saving) return; S.saving = true; render();
     try {
-      await S.db.collection('malzemeSiparisleri').doc(rid()).set({ foyId, group, material: full, base: mat.slice(0, 120), color: color || null, firm: firm.slice(0, 80), qty: pa.value, unit, at: nowIso(), role: roleName(), uid: S.uid || null });
-      await logHistory(foyId, 'malzeme.siparis', `${group} siparişi: ${fmt(pa.value)} ${unit} ${full} · ${firm}`);
-      delete S.drafts[px + '-qty']; delete S.drafts[px + '-mat']; S.saving = false; setMsg(px, 'Sipariş kaydedildi.');
+      await S.db.collection('malzemeSiparisleri').doc(rid()).set({ foyId, group, material: full, base: mat.slice(0, 120), color: color || null, firm: firm.slice(0, 80), qty: pa.value, unit: ounit,
+        pieces: useCalc ? c.pcs : null, perPiece: useCalc ? c.per : null, perUnit: useCalc ? c.pu : null, price: c.price ?? null, total, at: nowIso(), role: roleName(), uid: S.uid || null });
+      await logHistory(foyId, 'malzeme.siparis', `${group} siparişi: ${fmt(pa.value)} ${ounit} ${full} · ${firm}${useCalc ? ` (${fmt(c.pcs)} adet × ${fmt(c.per)} ${c.pu})` : ''}${total != null ? ` · ${fmtTL(total)}` : ''}`);
+      for (const k of ['-qty', '-mat', '-per', '-price', '-pcs']) delete S.drafts[px + k]; S.saving = false; setMsg(px, 'Sipariş kaydedildi.');
     } catch (e) { S.saving = false; setMsg(px, writeErr(e), true); }
   }
 
