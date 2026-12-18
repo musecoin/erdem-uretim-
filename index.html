@@ -2004,9 +2004,18 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
           el('button', { type: 'button', id: px + '-gonder', 'aria-pressed': String(dir === 'gonder'), onclick: () => { S.drafts[px + '-dir'] = 'gonder'; render(); } }, 'Gönder'),
           el('button', { type: 'button', id: px + '-al', 'aria-pressed': String(dir === 'al'), onclick: () => { S.drafts[px + '-dir'] = 'al'; render(); } }, 'Teslim al')),
         el('div', { class: 'st-form' },
+          ...(dir === 'al' ? (() => { // teslim alırken: dışarıdaki mallardan seçilir; işlem, firma ve kaynak kendiliğinden dolar
+            const outs = rows.filter((r) => r.out > 0);
+            if (!outs.length) return [el('p', { class: 'small muted', style: 'grid-column:1/-1' }, 'Bu föyden dışarıda mal yok. Önce "Gönder" ile gönderim kaydı girilmeli.')];
+            const key = (r) => [r.process, r.firm, r.from].join('|');
+            let cur = outs.find((r) => key(r) === S.drafts[px + '-out']) || outs[0];
+            S.drafts[px + '-proc'] = cur.process; S.drafts[px + '-firm'] = cur.firm; S.drafts[px + '-from'] = cur.from;
+            return [field('Nereden geliyor', el('select', { id: px + '-out', onchange: (e) => { S.drafts[px + '-out'] = e.target.value; render(); } },
+              outs.map((r) => el('option', { value: key(r), selected: r === cur }, `${r.process} · ${r.firm || 'firma yok'} · ${FASON_FROM[r.from].toLowerCase()} gitti · dışarıda ${fmt(r.out)}`))))];
+          })() : [
           field('İşlem', sel(px + '-proc', FASON.map((x) => [x, x]), 'Atölye')),
           field('Firma', draftInput(px + '-firm', { list: 'dl-fason', placeholder: 'Atölye / firma adı', maxlength: '80' })),
-          field('Kaynak', sel(px + '-from', Object.entries(FASON_FROM), 'kesim')),
+          field('Nereden çıkıyor', sel(px + '-from', Object.entries(FASON_FROM), 'kesim'))]),
           colors.length ? field('Renk (isteğe bağlı)', sel(px + '-color', [['', 'Tüm renkler'], ...colors.map((c) => [c, c])], '')) : null,
           field(dir === 'gonder' ? 'Giden adet' : 'Gelen sağlam adet', draftInput(px + '-qty', { inputmode: 'numeric', placeholder: '0' })),
           dir === 'al' ? field('Hatalı adet', draftInput(px + '-bad', { inputmode: 'numeric' }, '0')) : null,
