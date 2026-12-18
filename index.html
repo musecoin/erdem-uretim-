@@ -1035,17 +1035,25 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   const fmtTL = (n) => (Number.isFinite(n) ? n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺' : '—');
   // Malzeme hesabı: ürün adedi × adet başına sarf → sipariş miktarı (cm → m, g → kg); × birim fiyat → tutar
   const PER_TO = { cm: ['m', 0.01], m: ['m', 1], adet: ['adet', 1], g: ['kg', 0.001] };
-  const PER_DEFAULT = (mat) => (/biye|fermuar|ekstrafor|tela|şerit|lastik/i.test(mat || '') ? 'cm' : 'adet');
+  const PER_DEFAULT = (mat) => (mat === 'kumaş' ? 'g' : /biye|fermuar|ekstrafor|tela|şerit|lastik/i.test(mat || '') ? 'cm' : 'adet');
   const numIn = (v) => { const t = String(v ?? '').trim().replace(/\s/g, ''); if (!t) return null; const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return Number.isFinite(n) && n >= 0 ? n : NaN; };
   function matCalc(px) {
     const pcs = numIn(S.drafts[px + '-pcs'] ?? S.drafts[px + '-pcs-def']), per = numIn(S.drafts[px + '-per']), price = numIn(S.drafts[px + '-price']);
+    const roll = (S.drafts[px + '-grp'] || 'Aksesuar') === 'Kumaş' ? numIn(S.drafts[px + '-roll']) : null;
     const pu = S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def'] || 'adet';
     const out = { pcs, per, price, pu, error: null };
     if (Number.isNaN(pcs) || (pcs != null && !Number.isInteger(pcs))) out.error = 'Ürün adedi tam sayı olmalı.';
     else if (Number.isNaN(per)) out.error = 'Ürün başına sarf geçersiz sayı.';
     else if (Number.isNaN(price)) out.error = 'Birim fiyat geçersiz sayı.';
+    else if (Number.isNaN(roll) || roll === 0) out.error = '1 topun ağırlığı veya boyu 0\'dan büyük olmalı.';
     if (out.error) return out;
     if (per != null && pcs != null) { const [u, k] = PER_TO[pu]; out.unit = u; out.qty = r3(pcs * per * k); }
+    // kumaş: toplam kg (veya m) ÷ 1 topun kg'ı (veya m'si) = top sayısı, yukarı yuvarlanır; fiyat kg/m başına
+    if (out.qty != null && roll != null && pu !== 'adet') {
+      out.raw = out.qty; out.rawUnit = out.unit; out.roll = roll; out.exact = out.raw / roll;
+      out.qty = Math.ceil(out.exact - 1e-9); out.unit = 'top';
+      if (price != null) out.total = Math.round(out.raw * price * 100) / 100;
+    } else if (out.qty != null && price != null) out.total = Math.round(out.qty * price * 100) / 100;
     return out;
   }
   /** Balance per material + unit (units are never added together). */
@@ -1068,7 +1076,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       const r = out.get(k) || { group: o.group, material: o.material, base: o.base || o.material, color: o.color || null, unit: o.unit, ordered: 0, firms: [], since: null };
       r.ordered = r3(r.ordered + (Number(o.qty) || 0));
       if (Number.isFinite(Number(o.total))) { r.total = Math.round(((r.total || 0) + Number(o.total)) * 100) / 100; }
-      if (Number(o.qty) > 0 && o.perPiece != null) r.perText = `${fmt(o.perPiece)} ${o.perUnit} × ${fmt(o.pieces)} ürün`;
+      if (Number(o.qty) > 0 && o.perPiece != null) r.perText = `${fmt(o.perPiece)} ${o.perUnit} × ${fmt(o.pieces)} ürün` + (o.rollSize != null ? ` = ${fmt(o.rawAmount)} ${o.rawUnit} · top ${fmt(o.rollSize)} ${o.rawUnit}` : '');
       const live = Number(o.qty) > 0 && !S.malzSip.some((x) => x.reverses === o.id);
       if (live && o.firm && !r.firms.some((x) => norm(x) === norm(o.firm))) r.firms.push(o.firm);
       if (live && (!r.since || String(o.at) < r.since)) r.since = o.at;
@@ -2090,7 +2098,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
         el('tbody', {}, other.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.base, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o))))))] : null,
       totalTL ? el('p', { class: 'small', style: 'text-align:right;margin:0' }, 'Malzeme toplamı: ', el('b', {}, fmtTL(totalTL))) : null,
       canWrite() ? el('div', { class: 'st-form' },
-        field('Grup', el('select', { id: px + '-grp', onchange: (e) => { S.drafts[px + '-grp'] = e.target.value; delete S.drafts[px + '-unit']; render(); } }, Object.keys(MAT_GROUPS).map((o) => el('option', { value: o, selected: group === o }, o)))),
+        field('Grup', el('select', { id: px + '-grp', onchange: (e) => { S.drafts[px + '-grp'] = e.target.value; delete S.drafts[px + '-unit']; delete S.drafts[px + '-perunit']; render(); } }, Object.keys(MAT_GROUPS).map((o) => el('option', { value: o, selected: group === o }, o)))),
         group === 'Aksesuar' ? field('Malzeme', sel(px + '-amat', AKSESUAR, AKSESUAR[0]))
           : group === 'Kumaş' ? field('Kumaş', draftInput(px + '-kmat', { maxlength: '120', placeholder: 'örn. 2 iplik' }, f.fabric || 'Kumaş'))
           : field('Malzeme', draftInput(px + '-mat', { list: 'dl-' + group, placeholder: 'örn. Poşet', maxlength: '120' })),
@@ -2105,7 +2113,9 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
           const matNow = group === 'Aksesuar' ? (S.drafts[px + '-amat'] || AKSESUAR[0]) : group === 'Kumaş' ? 'kumaş' : S.drafts[px + '-mat'];
           S.drafts[px + '-perunit-def'] = PER_DEFAULT(matNow);
           const upd = () => { const c = matCalc(px); const o = document.getElementById(px + '-calc'); if (!o) return;
-            o.textContent = c.error || (c.qty != null ? `${fmt(c.pcs)} ürün × ${fmt(c.per)} ${c.pu} = ${fmt(c.qty)} ${c.unit}${c.price != null ? ` · × ${fmtTL(c.price)} = ${fmtTL(Math.round(c.qty * c.price * 100) / 100)}` : ''}` : 'Ürün başına sarfı yazarsanız sipariş miktarı kendiliğinden hesaplanır.');
+            const rl = document.getElementById(px + '-rollu'); if (rl) rl.textContent = (S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def']) === 'g' ? 'kg' : 'm';
+            o.textContent = c.error || (c.roll != null ? `${fmt(c.pcs)} ürün × ${fmt(c.per)} ${c.pu} = ${fmt(c.raw)} ${c.rawUnit} ÷ ${fmt(c.roll)} ${c.rawUnit}/top = ${c.exact.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} → ${fmt(c.qty)} top${c.price != null ? ` · ${fmt(c.raw)} ${c.rawUnit} × ${fmtTL(c.price)} = ${fmtTL(c.total)}` : ''}`
+              : c.qty != null ? `${fmt(c.pcs)} ürün × ${fmt(c.per)} ${c.pu} = ${fmt(c.qty)} ${c.unit}${c.price != null ? ` · × ${fmtTL(c.price)} = ${fmtTL(c.total)}` : ''}${group === 'Kumaş' && c.pu !== 'adet' ? ' · top sayısı için 1 topun ağırlığını/boyunu yazın' : ''}` : 'Ürün başına sarfı yazarsanız sipariş miktarı kendiliğinden hesaplanır.');
             o.className = 'calc-line small' + (c.error ? ' bad' : ''); const q = document.getElementById(px + '-qtyrow'); if (q) q.style.display = c.qty != null ? 'none' : 'contents'; };
           setTimeout(upd);
           return [
@@ -2113,10 +2123,12 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
             field('Ürün başına sarf', el('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:6px' }, draftInput(px + '-per', { inputmode: 'decimal', placeholder: 'örn. 45', onupdate: upd }),
               el('select', { id: px + '-perunit', 'aria-label': 'Sarf birimi', onchange: (e) => { S.drafts[px + '-perunit'] = e.target.value; upd(); } },
                 Object.keys(PER_TO).map((u) => el('option', { value: u, selected: (S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def']) === u }, u))))),
+            group === 'Kumaş' ? field('1 top =', el('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center' },
+              draftInput(px + '-roll', { inputmode: 'decimal', placeholder: 'örn. 25', onupdate: upd }), el('span', { id: px + '-rollu', class: 'small' }, (S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def']) === 'g' ? 'kg' : 'm'))) : null,
             el('div', { id: px + '-qtyrow', style: 'display:contents' },
               field('Miktar', draftInput(px + '-qty', { inputmode: 'decimal', placeholder: '0' })),
               field('Birim', sel(px + '-unit', group === 'Kumaş' ? ['top', 'kg', 'm'] : ['adet', 'm', 'kg', 'top'], group === 'Kumaş' ? 'top' : 'adet'))),
-            field('Birim fiyat (₺)', draftInput(px + '-price', { inputmode: 'decimal', placeholder: 'isteğe bağlı', onupdate: upd })),
+            field(group === 'Kumaş' ? 'Fiyat (₺/kg veya ₺/m)' : 'Birim fiyat (₺)', draftInput(px + '-price', { inputmode: 'decimal', placeholder: 'isteğe bağlı', onupdate: upd })),
             el('div', { id: px + '-calc', class: 'calc-line small', 'aria-live': 'polite' })]; })(),
         el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => saveMatOrder(id, px) }, 'Sipariş ekle')) : null,
       msgLine(px));
@@ -2157,13 +2169,14 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const pa = useCalc ? { value: c.qty } : parseAmount(S.drafts[px + '-qty'], unit); if (pa.error) return setMsg(px, `Miktar ${pa.error}; ya da ürün adedi ve adet başına sarfı yazın.`, true);
     if (!(pa.value > 0)) return setMsg(px, 'Miktar 0 olamaz.', true);
     const ounit = useCalc ? c.unit : unit;
-    const total = c.price != null ? Math.round(pa.value * c.price * 100) / 100 : null;
+    const total = c.total != null ? c.total : c.price != null ? Math.round(pa.value * c.price * 100) / 100 : null;
     if (S.saving) return; S.saving = true; render();
     try {
       await S.db.collection('malzemeSiparisleri').doc(rid()).set({ foyId, group, material: full, base: mat.slice(0, 120), color: color || null, firm: firm.slice(0, 80), qty: pa.value, unit: ounit,
-        pieces: useCalc ? c.pcs : null, perPiece: useCalc ? c.per : null, perUnit: useCalc ? c.pu : null, price: c.price ?? null, total, at: nowIso(), role: roleName(), uid: S.uid || null });
-      await logHistory(foyId, 'malzeme.siparis', `${group} siparişi: ${fmt(pa.value)} ${ounit} ${full} · ${firm}${useCalc ? ` (${fmt(c.pcs)} adet × ${fmt(c.per)} ${c.pu})` : ''}${total != null ? ` · ${fmtTL(total)}` : ''}`);
-      for (const k of ['-qty', '-mat', '-per', '-price', '-pcs']) delete S.drafts[px + k]; S.saving = false; setMsg(px, 'Sipariş kaydedildi.');
+        pieces: useCalc ? c.pcs : null, perPiece: useCalc ? c.per : null, perUnit: useCalc ? c.pu : null, price: c.price ?? null, total,
+        rollSize: c.roll ?? null, rawAmount: c.raw ?? null, rawUnit: c.rawUnit ?? null, at: nowIso(), role: roleName(), uid: S.uid || null });
+      await logHistory(foyId, 'malzeme.siparis', `${group} siparişi: ${fmt(pa.value)} ${ounit} ${full} · ${firm}${useCalc ? ` (${fmt(c.pcs)} ürün × ${fmt(c.per)} ${c.pu}${c.roll != null ? ` = ${fmt(c.raw)} ${c.rawUnit}, 1 top ${fmt(c.roll)} ${c.rawUnit}` : ''})` : ''}${total != null ? ` · ${fmtTL(total)}` : ''}`);
+      for (const k of ['-qty', '-mat', '-per', '-price', '-pcs', '-roll']) delete S.drafts[px + k]; S.saving = false; setMsg(px, 'Sipariş kaydedildi.');
     } catch (e) { S.saving = false; setMsg(px, writeErr(e), true); }
   }
 
