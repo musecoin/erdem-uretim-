@@ -2104,7 +2104,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
           : field('Malzeme', draftInput(px + '-mat', { list: 'dl-' + group, placeholder: 'örn. Poşet', maxlength: '120' })),
         field('Renk', sel(px + '-col', ['Renksiz', ...foyColors(id), 'Diğer renk'], 'Renksiz')),
         S.drafts[px + '-col'] === 'Diğer renk' ? field('Renk adı', draftInput(px + '-colx', { placeholder: 'örn. Ekru', maxlength: '40' })) : null,
-        field('Firma', draftInput(px + '-firm', { list: 'dl-firma', placeholder: 'Tedarikçi firma', maxlength: '80' })),
+        field('Firma (isteğe bağlı)', draftInput(px + '-firm', { list: 'dl-firma', placeholder: 'Tedarikçi firma', maxlength: '80' })),
         (() => { // varsayılanlar: ürün adedi = seçili rengin kesilen adedi (yoksa föyde istenen); sarf birimi malzemeye göre
           const col = S.drafts[px + '-col']; const tt = cutTotals(id, stationRows(id, 'kesim').rows);
           const pick = col && col !== 'Renksiz' && col !== 'Diğer renk' ? tt.filter((t) => norm(t.color) === norm(col)) : tt;
@@ -2130,7 +2130,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
               field('Birim', sel(px + '-unit', group === 'Kumaş' ? ['top', 'kg', 'm'] : ['adet', 'm', 'kg', 'top'], group === 'Kumaş' ? 'top' : 'adet'))),
             field(group === 'Kumaş' ? 'Fiyat (₺/kg veya ₺/m)' : 'Birim fiyat (₺)', draftInput(px + '-price', { inputmode: 'decimal', placeholder: 'isteğe bağlı', onupdate: upd })),
             el('div', { id: px + '-calc', class: 'calc-line small', 'aria-live': 'polite' })]; })(),
-        el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => saveMatOrder(id, px) }, 'Sipariş ekle')) : null,
+        el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => saveMatOrder(id, px) }, S.saving ? 'Kaydediliyor…' : 'Kaydet')) : null,
       msgLine(px));
   }
   async function sendToCut(foyId) {
@@ -2160,7 +2160,6 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const mat = group === 'Aksesuar' ? (S.drafts[px + '-amat'] || AKSESUAR[0]) : group === 'Kumaş' ? String(S.drafts[px + '-kmat'] ?? (S.foyler.get(foyId)?.fabric || 'Kumaş')).trim() : String(S.drafts[px + '-mat'] || '').trim();
     const firm = String(S.drafts[px + '-firm'] || '').trim();
     if (!mat) return setMsg(px, 'Malzeme adını yazın.', true);
-    if (!firm) return setMsg(px, 'Firma adını yazın.', true);
     const csel = S.drafts[px + '-col'] || 'Renksiz', color = csel === 'Diğer renk' ? String(S.drafts[px + '-colx'] || '').trim().slice(0, 40) : csel === 'Renksiz' ? '' : csel;
     if (csel === 'Diğer renk' && !color) return setMsg(px, 'Renk adını yazın.', true);
     const full = color ? `${mat.slice(0, 100)} · ${color}` : mat.slice(0, 120);
@@ -2172,11 +2171,11 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const total = c.total != null ? c.total : c.price != null ? Math.round(pa.value * c.price * 100) / 100 : null;
     if (S.saving) return; S.saving = true; render();
     try {
-      await S.db.collection('malzemeSiparisleri').doc(rid()).set({ foyId, group, material: full, base: mat.slice(0, 120), color: color || null, firm: firm.slice(0, 80), qty: pa.value, unit: ounit,
+      await S.db.collection('malzemeSiparisleri').doc(rid()).set({ foyId, group, material: full, base: mat.slice(0, 120), color: color || null, firm: firm ? firm.slice(0, 80) : null, qty: pa.value, unit: ounit,
         pieces: useCalc ? c.pcs : null, perPiece: useCalc ? c.per : null, perUnit: useCalc ? c.pu : null, price: c.price ?? null, total,
         rollSize: c.roll ?? null, rawAmount: c.raw ?? null, rawUnit: c.rawUnit ?? null, at: nowIso(), role: roleName(), uid: S.uid || null });
-      await logHistory(foyId, 'malzeme.siparis', `${group} siparişi: ${fmt(pa.value)} ${ounit} ${full} · ${firm}${useCalc ? ` (${fmt(c.pcs)} ürün × ${fmt(c.per)} ${c.pu}${c.roll != null ? ` = ${fmt(c.raw)} ${c.rawUnit}, 1 top ${fmt(c.roll)} ${c.rawUnit}` : ''})` : ''}${total != null ? ` · ${fmtTL(total)}` : ''}`);
-      for (const k of ['-qty', '-mat', '-per', '-price', '-pcs', '-roll']) delete S.drafts[px + k]; S.saving = false; setMsg(px, 'Sipariş kaydedildi.');
+      await logHistory(foyId, 'malzeme.siparis', `${group}: ${fmt(pa.value)} ${ounit} ${full}${firm ? ' · ' + firm : ''}${useCalc ? ` (${fmt(c.pcs)} ürün × ${fmt(c.per)} ${c.pu}${c.roll != null ? ` = ${fmt(c.raw)} ${c.rawUnit}, 1 top ${fmt(c.roll)} ${c.rawUnit}` : ''})` : ''}${total != null ? ` · ${fmtTL(total)}` : ''}`);
+      for (const k of ['-qty', '-mat', '-per', '-price', '-pcs', '-roll']) delete S.drafts[px + k]; S.saving = false; setMsg(px, 'Kaydedildi.');
     } catch (e) { S.saving = false; setMsg(px, writeErr(e), true); }
   }
 
