@@ -307,7 +307,7 @@ tr.void td { color: var(--muted) }
   const AKSESUAR = ['Fermuar', 'Düğme', 'Jelatin', 'Etiket', 'Ekstrafor', 'Tela', 'Biye'];
   const MAT_GROUPS = { 'Aksesuar': AKSESUAR, 'Kumaş': [], 'Ütü-Paket': ['Poşet', 'Koli', 'Askı', 'Karton', 'Barkod etiketi', 'Koli bandı'] };
   // Yönetim's menu; yeni / uretim / uyarilar stay reachable by link but are not repeated in the menu
-  const VIEWS = [['panel', 'Üretim durumu'], ['foyler', 'Föyler'], ['ozet', 'Özet'], ['roller', 'Roller']];
+  const VIEWS_ALL = [['panel', 'Üretim durumu'], ['foyler', 'Föyler'], ['ozet', 'Özet'], ['roller', 'Roller']];
   const ROUTES = ['panel', 'foyler', 'yeni', 'uretim', 'uyarilar', 'roller', 'ozet'];
 
   // ================================================================ state
@@ -710,6 +710,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   const pillFor = (cur) => el('span', { class: 'pill ' + (cur === 'Tamamlandı' ? 'done' : cur === 'Yeni' ? '' : 'go') }, cur);
 
   function renderTabs(route) {
+    const VIEWS = VIEWS_ALL.filter(([k]) => k !== 'ozet' || canSeeOzet());
     document.getElementById('tabs').hidden = ownScreen(S.role) || picking();
     const errs = activeFoys().reduce((a, [id]) => a + checksOf(id).filter((c) => c.level !== 'info').length, 0);
     document.getElementById('tabs').replaceChildren(...VIEWS.filter(([k]) => k !== 'roller' || S.canEdit).map(([k, label]) => el('a', { href: '#' + k, 'aria-current': route === k || (k === 'foyler' && route === 'foy') || (k === 'panel' && route === 'uyarilar') ? 'page' : null },
@@ -760,7 +761,45 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         done.length ? el('div', { class: 'scroll' }, el('table', { 'aria-label': 'Roller' }, el('thead', {}, el('tr', {}, el('th', {}, 'Kişi'), el('th', {}, 'Görev'), el('th', {}, 'Değiştir'))),
           el('tbody', {}, done.map((r) => el('tr', {}, el('td', {}, label(r.id)), el('td', {}, roleLabel(r.role)), el('td', {}, sel(r)))))))
           : el('p', { class: 'muted small' }, 'Henüz kimseye görev atanmadı.')),
+      ozetPanel(ids, label, roleOf),
       msgLine('roles'));
+  }
+  function ozetPanel(ids, label, roleOf) {
+    const cfg = S.ozetCfg || {}, mine = cfg.uid === S.uid, yon = ids.filter((x) => roleOf(x) === 'Yönetim' && x !== cfg.uid);
+    const pick = el('select', { id: 'oz-kisi', 'aria-label': 'Özet\'i görecek kişi', onchange: (e) => { S.drafts['oz-kisi'] = e.target.value; render(); } },
+      el('option', { value: '' }, 'Kişi seçin'), yon.map((x) => el('option', { value: x, selected: S.drafts['oz-kisi'] === x || null }, label(x))));
+    const give = (txt) => el('button', { class: 'btn', id: 'oz-ver', disabled: !S.drafts['oz-kisi'] || S.saving, onclick: () => setOzet(S.drafts['oz-kisi'], label) }, txt);
+    const ask = S.drafts['oz-geri'] === 1;
+    return el('section', { class: 'panel', style: 'display:grid;gap:10px' }, el('h2', {}, 'Özet\'i görecek kişi'),
+      !cfg.uid ? [el('p', { class: 'small' }, 'Özet şu an Yönetim\'deki herkese açık. Bir kişi seçerseniz sekme yalnız onda görünür; değiştirme yetkisi de ona geçer.'),
+          el('div', { class: 'row' }, pick, give('Özet\'i bu kişiye ver'))]
+        : mine ? [el('p', { class: 'small' }, el('b', {}, 'Özet sizde. '), 'Sekme yalnız sizde görünüyor. İsterseniz Yönetim\'deki başka birine devredebilirsiniz.'),
+          el('div', { class: 'row' }, pick, give('Devret'))]
+        : [el('p', { class: 'small' }, el('b', {}, `Özet ${label(cfg.uid)} kişisinde. `), 'Sekme yalnız onda görünüyor.'),
+          el('div', { class: 'row' }, el('button', { class: 'btn ghost', id: 'oz-geri', disabled: S.saving, onclick: () => ozetTakeBack(label) }, ask ? 'Eminim, geri al' : 'Acil durum: Özet yetkisini geri al'),
+            el('span', { class: 'small muted' }, ask ? 'Bu işlem kayda geçer ve Özet sahibine görünür.' : 'Kişi ayrıldıysa veya hesabına ulaşamıyorsa.'))],
+      arr(cfg.log).length ? el('div', {}, el('b', { class: 'small' }, 'Değişiklik kaydı'), el('ul', { class: 'small muted', style: 'margin:4px 0 0;padding-left:18px' },
+        arr(cfg.log).slice(-5).reverse().map((x) => el('li', { class: x.type === 'geri' ? 'wrn' : null }, `${fmtTime(x.at)} · ` + (x.type === 'geri' ? `ACİL: ${label(x.by)} Özet yetkisini geri aldı (önceki: ${label(x.from)})`
+          : `${label(x.by)} → ${label(x.to)}: Özet ${x.type === 'devret' ? 'devredildi' : 'verildi'}`))))) : null);
+  }
+  async function setOzet(uid, label) {
+    if (!S.canEdit || !uid || S.saving) return;
+    const cfg = S.ozetCfg || {}; if (cfg.uid && cfg.uid !== S.uid) return;
+    S.saving = true; render();
+    try {
+      await S.db.collection('roller').doc('_ozet').set({ uid, at: nowIso(), by: S.uid, log: [...arr(cfg.log), { at: nowIso(), by: S.uid, to: uid, type: cfg.uid ? 'devret' : 'ver' }].slice(-20) });
+      delete S.drafts['oz-kisi']; S.saving = false; setMsg('roles', 'Özet yetkisi kaydedildi.');
+    } catch (e) { S.saving = false; setMsg('roles', writeErr(e), true); }
+  }
+  async function ozetTakeBack(label) {
+    if (!S.canEdit || S.saving) return;
+    if (S.drafts['oz-geri'] !== 1) { S.drafts['oz-geri'] = 1; render(); return; }
+    delete S.drafts['oz-geri']; S.saving = true; render();
+    const cfg = S.ozetCfg || {};
+    try {
+      await S.db.collection('roller').doc('_ozet').set({ uid: null, at: nowIso(), by: S.uid, log: [...arr(cfg.log), { at: nowIso(), by: S.uid, from: cfg.uid || null, type: 'geri' }].slice(-20) });
+      S.saving = false; setMsg('roles', 'Özet yetkisi geri alındı; Özet Yönetim\'deki herkese açık. Kayda geçti.');
+    } catch (e) { S.saving = false; setMsg('roles', writeErr(e), true); }
   }
   async function assignRole(uid, r) {
     if (!S.canEdit || !ROLES.includes(r)) return;
@@ -841,6 +880,8 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       el('div', {}, svg(ICON.warn), el('span', { style: crit ? 'color:var(--stamp)' : null }, 'Kritik'), el('b', { style: crit ? 'color:var(--stamp)' : null }, fmt(crit))));
   }
   const LEVEL_TR = { error: 'Hata', warn: 'Uyarı', info: 'Bilgi' };
+  // Özet yalnız seçilen kişiye görünür (seçilmediyse Yönetim'deki herkese). Değişiklikler kayda geçer.
+  const canSeeOzet = () => S.canEdit && (!(S.ozetCfg || {}).uid || S.ozetCfg.uid === S.uid);
   // ================================================================ Özet: haftalık / aylık
   // Kayıtlar tarihe göre sunucudan okunur (arşivdeki föyler dahil); iptal kayıtları ve iptal edilmiş kayıtlar sayılmaz.
   const OZET_P = [['hw', 'Bu hafta'], ['pw', 'Geçen hafta'], ['hm', 'Bu ay'], ['pm', 'Geçen ay']];
@@ -883,6 +924,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     return rows;
   }
   function viewOzet() {
+    if (!canSeeOzet()) return el('div', { class: 'panel empty' }, el('h1', {}, 'Özet'), el('p', {}, 'Özet bölümü başka bir kişiye ayrılmış.'));
     const p = S.ozetSel || 'hw';
     if (!S.ozet || S.ozet.p !== p) { if (!S.ozet || !S.ozet.loading) setTimeout(() => loadOzet(p)); }
     const o = S.ozet && S.ozet.p === p ? S.ozet : { loading: true };
@@ -2432,7 +2474,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
       render();
     }, () => { S.roleLoaded = true; render(); });
     if (S.canEdit) {
-      db.collection('roller').onSnapshot((snap) => { S.roller = new Map(snap.docs.filter((x) => x.exists).map((x) => [x.id, x.data() || {}])); render(); }, () => {});
+      db.collection('roller').onSnapshot((snap) => { const ds = snap.docs.filter((x) => x.exists); S.ozetCfg = (ds.find((x) => x.id === '_ozet') || { data: () => ({}) }).data() || {};
+        S.roller = new Map(ds.filter((x) => x.id !== '_ozet').map((x) => [x.id, x.data() || {}])); render(); }, () => {});
       db.collection('rolTalepleri').onSnapshot((snap) => { S.talepler = new Map(snap.docs.filter((x) => x.exists).map((x) => [x.id, x.data() || {}])); render(); }, () => {});
     }
   })();
