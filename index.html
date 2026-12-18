@@ -86,6 +86,10 @@ main.home { padding-block: 16px }
 .flow-row.on { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 8px }
 .calc-line { grid-column: 1 / -1; padding: 8px 10px; border-radius: 8px; background: var(--chip); font-variant-numeric: tabular-nums }
 .calc-line.bad { color: var(--stamp) }
+.oz-row { cursor: pointer }
+.oz-row.on td { background: color-mix(in srgb, var(--accent) 12%, transparent) }
+.oz-sub td { font-size: .86rem; color: var(--muted) }
+.oz-sub td:first-child { padding-left: 22px }
 .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px }
 @media (max-width: 640px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 .flow-box { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--muted); font: inherit; cursor: pointer; min-height: 76px }
@@ -194,9 +198,11 @@ td input, td select { min-height: 38px; padding: 4px 8px; min-width: 64px }
 .st-id { font: 600 1.25rem/1.2 var(--mono) }
 @media (max-width: 560px) { .st-card th, .st-card td { padding: 7px 5px } .st-card th { letter-spacing: 0; font-size: .64rem } .st-card td { font-size: .86rem } }
 .st-form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); align-items: end }
-.tabs-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
-.tabs-2 button { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--muted); font-weight: 600 }
-.tabs-2 button[aria-pressed="true"] { border-color: #3d7bff; background: #16305e; color: var(--ink) }
+.tabs-2, .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.seg { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+@media (max-width: 420px) { .seg { grid-template-columns: 1fr 1fr } }
+.tabs-2 button, .seg button { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--muted); font-weight: 600 }
+.tabs-2 button[aria-pressed="true"], .seg button[aria-pressed="true"] { border-color: #3d7bff; background: #16305e; color: var(--ink) }
 .paste { min-height: 56px; border: 2px dashed var(--line); border-radius: 12px; padding: 14px; color: var(--muted); font-size: .9rem; outline: none; background: rgba(255,255,255,.02) }
 .paste:focus { border-color: var(--accent); color: var(--ink) }
 .file-btn { position: relative; overflow: hidden; cursor: pointer }
@@ -301,8 +307,8 @@ tr.void td { color: var(--muted) }
   const AKSESUAR = ['Fermuar', 'Düğme', 'Jelatin', 'Etiket', 'Ekstrafor', 'Tela', 'Biye'];
   const MAT_GROUPS = { 'Aksesuar': AKSESUAR, 'Kumaş': [], 'Ütü-Paket': ['Poşet', 'Koli', 'Askı', 'Karton', 'Barkod etiketi', 'Koli bandı'] };
   // Yönetim's menu; yeni / uretim / uyarilar stay reachable by link but are not repeated in the menu
-  const VIEWS = [['panel', 'Üretim durumu'], ['foyler', 'Föyler'], ['roller', 'Roller']];
-  const ROUTES = ['panel', 'foyler', 'yeni', 'uretim', 'uyarilar', 'roller'];
+  const VIEWS = [['panel', 'Üretim durumu'], ['foyler', 'Föyler'], ['ozet', 'Özet'], ['roller', 'Roller']];
+  const ROUTES = ['panel', 'foyler', 'yeni', 'uretim', 'uyarilar', 'roller', 'ozet'];
 
   // ================================================================ state
   const S = {
@@ -807,7 +813,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
       else if (S.role === 'Planlama') body = route === 'yeni' ? el('div', { style: 'display:grid;gap:12px' }, el('a', { href: '#panel', class: 'small' }, '← Planlama'), viewNew()) : route === 'foy' ? viewFoy(m[1]) : viewPlanlama();
       else if (route === 'foy') body = viewFoy(m[1]);
-      else body = { panel: viewMisses, foyler: viewList, yeni: viewNew, uretim: viewUretim, uyarilar: viewMisses, roller: viewRoles }[route]();
+      else body = { panel: viewMisses, foyler: viewList, yeni: viewNew, uretim: viewUretim, uyarilar: viewMisses, ozet: viewOzet, roller: viewRoles }[route]();
       view.classList.toggle('home', picking());
       view.replaceChildren(...[banner, ro, body].filter(Boolean));
       const bar = document.querySelector('.bar'); if (bar) document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
@@ -835,6 +841,75 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       el('div', {}, svg(ICON.warn), el('span', { style: crit ? 'color:var(--stamp)' : null }, 'Kritik'), el('b', { style: crit ? 'color:var(--stamp)' : null }, fmt(crit))));
   }
   const LEVEL_TR = { error: 'Hata', warn: 'Uyarı', info: 'Bilgi' };
+  // ================================================================ Özet: haftalık / aylık
+  // Kayıtlar tarihe göre sunucudan okunur (arşivdeki föyler dahil); iptal kayıtları ve iptal edilmiş kayıtlar sayılmaz.
+  const OZET_P = [['hw', 'Bu hafta'], ['pw', 'Geçen hafta'], ['hm', 'Bu ay'], ['pm', 'Geçen ay']];
+  function ozetRange(p) {
+    const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const mon = new Date(d0); mon.setDate(d0.getDate() - ((d0.getDay() + 6) % 7));
+    const wk = (n) => { const a = new Date(mon); a.setDate(mon.getDate() + 7 * n); const b = new Date(a); b.setDate(a.getDate() + 7); return [a, b]; };
+    const mo = (n) => [new Date(now.getFullYear(), now.getMonth() + n, 1), new Date(now.getFullYear(), now.getMonth() + n + 1, 1)];
+    const cur = p === 'hw' ? wk(0) : p === 'pw' ? wk(-1) : p === 'hm' ? mo(0) : mo(-1);
+    const prev = p === 'hw' ? wk(-1) : p === 'pw' ? wk(-2) : p === 'hm' ? mo(-1) : mo(-2);
+    return { cur, prev };
+  }
+  const liveRecs = (list) => { const gone = new Set(list.filter((x) => x.reverses).map((x) => x.reverses)); return list.filter((x) => !x.reverses && !gone.has(x.id)); };
+  async function loadOzet(p) {
+    const { cur, prev } = ozetRange(p); const from = prev[0].toISOString();
+    S.ozet = { p, loading: true }; render();
+    try {
+      const get = async (col) => (await S.db.collection(col).where('at', '>=', from).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+      const [h, sv] = await Promise.all([get('hareketler'), get('sevkler')]);
+      S.ozet = { p, hareketler: h, sevkler: sv, cur, prev, at: Date.now() };
+    } catch (e) { S.ozet = { p, err: writeErr(e) }; }
+    render();
+  }
+  function ozetCalc(h, sv, [a, b]) {
+    const A = a.toISOString(), B = b.toISOString(), inR = (x) => String(x.at) >= A && String(x.at) < B;
+    const mv = liveRecs(h).filter(inR), fz = liveRecs(sv).filter(inR);
+    const rows = [], add = (key, label, unit, items) => {
+      const by = new Map();
+      for (const it of items) { const r = by.get(it.foyId) || { foyId: it.foyId, out: 0, back: 0, bad: 0 }; r.out += it.out || 0; r.back += it.back || 0; r.bad += it.bad || 0; by.set(it.foyId, r); }
+      const t = [...by.values()].reduce((x, r) => ({ out: x.out + r.out, back: x.back + r.back, bad: x.bad + r.bad }), { out: 0, back: 0, bad: 0 });
+      if (t.out || t.back || t.bad) rows.push({ key, label, unit, ...t, foys: [...by.values()].sort((x, y) => (y.out + y.back) - (x.out + x.back)) });
+    };
+    const st = (k) => mv.filter((m) => stageOf(m) === k);
+    add('kesim', 'Kesim', 'kesildi', st('kesim').map((m) => ({ foyId: m.foyId, out: (Number(m.good) || 0) + (Number(m.defect) || 0), bad: Number(m.defect) || 0 })));
+    for (const p of FASON) add('f-' + p, p === 'Atölye' ? 'Atölye (dikim)' : p, 'fason', fz.filter((x) => x.process === p).map((x) => (x.dir === 'gonder' ? { foyId: x.foyId, out: Number(x.qty) || 0 } : { foyId: x.foyId, back: Number(x.qty) || 0, bad: Number(x.defect) || 0 })));
+    add('dikim', 'Dikimhane', 'yapıldı', st('dikim').map((m) => ({ foyId: m.foyId, out: Number(m.good) || 0, bad: Number(m.defect) || 0 })));
+    add('utupaket', 'Ütü-Paket (içeride)', 'yapıldı', st('utupaket').map((m) => ({ foyId: m.foyId, out: Number(m.good) || 0, bad: Number(m.defect) || 0 })));
+    add('depo', 'Depoya giren', 'girdi', st('depo').map((m) => ({ foyId: m.foyId, out: Number(m.good) || 0 })));
+    add('sevk', 'Sevk edildi', 'sevk', st('sevk').map((m) => ({ foyId: m.foyId, out: Number(m.good) || 0 })));
+    return rows;
+  }
+  function viewOzet() {
+    const p = S.ozetSel || 'hw';
+    if (!S.ozet || S.ozet.p !== p) { if (!S.ozet || !S.ozet.loading) setTimeout(() => loadOzet(p)); }
+    const o = S.ozet && S.ozet.p === p ? S.ozet : { loading: true };
+    const dd = (d) => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+    const head = el('div', { style: 'display:grid;gap:10px' }, el('h1', {}, 'Özet'),
+      el('div', { class: 'seg', role: 'group', 'aria-label': 'Dönem' }, OZET_P.map(([k, t]) => el('button', { type: 'button', id: 'oz-' + k, 'aria-pressed': String(k === p), onclick: () => { S.ozetSel = k; S.ozetOpen = null; render(); } }, t))));
+    if (o.loading) return el('div', { style: 'display:grid;gap:14px' }, head, waitBox());
+    if (o.err) return el('div', { style: 'display:grid;gap:14px' }, head, el('div', { class: 'panel empty' }, el('p', {}, o.err), el('button', { class: 'btn ghost', onclick: () => loadOzet(p) }, 'Tekrar dene')));
+    const rows = ozetCalc(o.hareketler, o.sevkler, o.cur), prev = ozetCalc(o.hareketler, o.sevkler, o.prev);
+    const lastDay = new Date(o.cur[1]); lastDay.setDate(lastDay.getDate() - 1);
+    const delta = (r) => { const q = prev.find((x) => x.key === r.key); const a = r.out || r.back, b = q ? (q.out || q.back) : 0; if (!b) return null;
+      const pct = Math.round(((a - b) / b) * 100); return el('span', { class: 'small ' + (pct >= 0 ? 'ok' : 'wrn'), title: 'önceki döneme göre' }, `${pct >= 0 ? '▲' : '▼'} %${Math.abs(pct)}`); };
+    return el('div', { style: 'display:grid;gap:14px' }, head,
+      el('p', { class: 'small muted', style: 'margin:0' }, `${dd(o.cur[0])} – ${dd(lastDay)} · iptal edilen kayıtlar sayılmaz · ok işareti önceki döneme göre`),
+      rows.length ? el('section', { class: 'panel' }, el('div', { class: 'scroll' }, el('table', { class: 'qt oz', 'aria-label': 'Dönem özeti' },
+        el('thead', {}, el('tr', {}, el('th', {}, 'İşlem'), el('th', { class: 'n' }, 'Giden'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Hatalı'))),
+        el('tbody', {}, rows.flatMap((r) => { const open = S.ozetOpen === r.key;
+          const main = el('tr', { class: 'oz-row' + (open ? ' on' : ''), id: 'ozr-' + r.key, onclick: () => { S.ozetOpen = open ? null : r.key; render(); } },
+            el('td', {}, el('b', {}, r.label), r.unit !== 'fason' ? el('div', { class: 'small muted' }, r.unit) : null), el('td', { class: 'n' }, r.out ? fmt(r.out) : '—', el('div', {}, delta(r))), el('td', { class: 'n' }, r.unit === 'fason' && r.back ? fmt(r.back) : '—'),
+            el('td', { class: 'n' + (r.bad ? ' wrn' : '') }, r.bad ? fmt(r.bad) : '—'));
+          return open ? [main, ...r.foys.map((x) => { const f = S.foyler.get(x.foyId); return el('tr', { class: 'oz-sub' },
+            el('td', {}, f ? el('a', { href: '#foy-' + x.foyId }, foyTitle(f)) : el('span', { class: 'muted' }, 'arşivdeki föy')), el('td', { class: 'n' }, x.out ? fmt(x.out) : '—'),
+            el('td', { class: 'n' }, r.unit === 'fason' && x.back ? fmt(x.back) : '—'), el('td', { class: 'n' }, x.bad ? fmt(x.bad) : '—')); })] : [main]; })))),
+        el('p', { class: 'small muted' }, 'Satıra dokunun: föy föy döküm.'))
+        : el('div', { class: 'panel empty' }, el('p', {}, 'Bu dönemde kayıt yok.')),
+      el('button', { class: 'btn ghost', style: 'justify-self:start', onclick: () => loadOzet(p) }, 'Yenile'));
+  }
   // ---- Yönetim ekranı: mal nerede (akış) → bugün → kim neyi düzeltecek
   const localDay = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   function flowData() {
