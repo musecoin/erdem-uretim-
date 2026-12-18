@@ -884,13 +884,17 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   }
   function todayLine() {
     const t = todayIso(), today = (x) => localDay(x.at) === t;
-    const mv = S.hareketler.filter(today), sv = S.sevkler.filter(today);
+    // bugünün işi: iptal kayıtları ve iptal edilmiş kayıtlar sayılmaz (düzeltme bugünün üretimini eksi göstermesin)
+    const live = (list) => { const gone = new Set(list.filter((x) => x.reverses).map((x) => x.reverses)); return list.filter((x) => !x.reverses && !gone.has(x.id)); };
+    const mv = live(S.hareketler).filter(today), sv = live(S.sevkler).filter(today);
+    const fixes = [...S.hareketler, ...S.sevkler].filter((x) => x.reverses && today(x)).length;
     const sumSt = (k) => mv.filter((m) => stageOf(m) === k).reduce((a, m) => a + (Number(m.good) || 0) + (Number(m.defect) || 0), 0);
     const fz = (p, dir) => sv.filter((x) => x.process === p && (dir === 'gonder' ? x.dir === 'gonder' : x.dir !== 'gonder')).reduce((a, x) => a + (Number(x.qty) || 0) + (dir === 'gonder' ? 0 : Number(x.defect) || 0), 0);
     const fparts = FASON.flatMap((p) => [[fz(p, 'gonder'), `${F_E[p] || p} gitti`], [fz(p, 'gel'), `${F_DEN[p] || p} geldi`]]);
     const parts = [[sumSt('kesim'), 'kesildi'], ...fparts, [sumSt('dikim'), 'dikildi'], [sumSt('depo'), 'depoya girdi'], [sumSt('sevk'), 'sevk edildi']].filter(([n]) => n);
     return el('div', { class: 'today', 'aria-label': 'Bugün' }, el('b', {}, 'Bugün: '),
-      parts.length ? parts.map(([n, w], i) => [i ? ' · ' : '', el('span', {}, `${fmt(n)} ${w}`)]) : el('span', { class: 'muted' }, 'henüz kayıt girilmedi.'));
+      parts.length ? parts.map(([n, w], i) => [i ? ' · ' : '', el('span', {}, `${fmt(n)} ${w}`)]) : el('span', { class: 'muted' }, 'henüz kayıt girilmedi.'),
+      fixes ? el('div', { class: 'small muted' }, `Bugün ${fmt(fixes)} kayıt iptal edilerek düzeltildi (yukarıdaki sayılara katılmadı).`) : null);
   }
   function viewMisses() {
     if (loading() && !S.foyler.size) return waitBox();
