@@ -543,7 +543,7 @@ tr.void td { color: var(--muted) }
       for (const l of arr(s.lines)) { const k = norm(l.color) + '|' + norm(l.size); seen.set(k, (seen.get(k) || 0) + 1); }
       for (const [k, n] of seen) if (n > 1) { const l = arr(s.lines).find((x) => norm(x.color) + '|' + norm(x.size) === k); add('warn', 'foy', 'Planlama', `"${s.title}": ${l.color}${l.size ? ' ' + l.size : ''} ${n} satırda geçiyor (ayrı lot/pastal olabilir).`); }
     }
-    if (cut) { const { rows: kr } = stationRows(id, 'kesim'); for (const t of cutTotals(id, kr)) if (t.plan > 0 && t.done > t.plan) add('warn', 'adet', 'Planlama', `Kesim fazlası: ${t.color} föyde ${fmt(t.plan)}, kesilen ${fmt(t.done)} (${fmt(t.done - t.plan)} fazla). Doğruysa bilgi içindir; föy adedi gerekiyorsa düzeltilir.`); }
+    // Kesim fazlası uyarı değildir: föydeki adet istenen adettir, fazla/eksik kesim olağan (Planlama kartı "Kesilen · föyde istenen" gösterir)
     const ratios = arr(orderOf(id).sizes).filter((z) => typeof z.ratio === 'number' && z.ratio > 0);
     const rt = ratios.reduce((a, z) => a + z.ratio, 0);
     if (rt && cut) for (const l of arr(cut.lines)) if (!l.size && (Number(l.quantity) || 0) % rt) add('info', 'foy', 'Planlama', `${l.color} ${fmt(l.quantity)} adet beden oranına tam bölünmüyor; ${(Number(l.quantity) || 0) % rt} adet bedene dağıtılmalı.`);
