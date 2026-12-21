@@ -189,8 +189,13 @@ td input, td select { min-height: 38px; padding: 4px 8px; min-width: 64px }
 .st-head { display: flex; gap: 12px; align-items: center }
 .st-head img, .st-head .ph { width: 56px; height: 76px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 6px; flex: none }
 .st-head.sh { flex-wrap: wrap }
-.st-head.sh > :nth-child(3) { flex: 1 1 0; min-width: 0 }
+.st-head.sh > .pq-col + div, .st-head.sh > .st-thumb + div, .st-head.sh > .ph + div { flex: 1 1 0; min-width: 0 }
 .st-sheet { order: 3; flex-basis: 100%; display: grid; gap: 8px }
+.pq-col { display: grid; gap: 6px; justify-items: center; flex: none; position: relative }
+.pq-col .pq-pop { position: absolute; top: 100%; left: 0; z-index: 5; margin-top: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.4) }
+.pq { display: grid; gap: 6px; justify-items: start }
+.fh-img .pq { margin-top: 8px }
+.pq-pop { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--chip); min-width: 180px }
 .st-thumb { padding: 0; border: 0; background: none; cursor: zoom-in; flex: none }
 .sheet-full { padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: zoom-in; overflow: hidden }
 .sheet-full img { display: block; width: 100%; height: auto }
@@ -1253,7 +1258,8 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         el('dl', { class: 'fh-grid' }, info.map(([k, v, cls]) => el('div', {}, el('dt', { class: 'label' }, k), el('dd', { class: cls || (v ? '' : 'muted') }, v || '—'))))),
       el('figure', { class: 'fh-img' },
         mImg || sImg ? el('a', { href: '#', class: 'fh-frame', onclick: (e) => { e.preventDefault(); openImg(mImg || sImg); } }, el('img', { src: mImg || sImg, alt: mImg ? 'Model çizimi' : 'Föyün fotoğrafı' })) : el('div', { class: 'fh-frame muted small' }, 'Model görseli yok'),
-        sImg ? el('figcaption', { class: 'small' }, el('a', { href: '#', id: 'sheet-img', onclick: (e) => { e.preventDefault(); openImg(sImg); } }, 'Föyün orijinal fotoğrafı')) : null));
+        sImg ? el('figcaption', { class: 'small' }, el('a', { href: '#', id: 'sheet-img', onclick: (e) => { e.preventDefault(); openImg(sImg); } }, 'Föyün orijinal fotoğrafı')) : null,
+        canPhoto() ? photoPicker(id, f) : null));
 
     const stages = el('section', { class: 'panel', id: 'asamalar' },
       el('div', { class: 'row between' }, el('h2', {}, 'Üretim aşamaları'), canWrite() && !f.archived ? el('a', { class: 'btn', href: '#uretim', onclick: () => { S.drafts['u-foy'] = id; } }, 'Üretim kaydı ekle') : null),
@@ -1606,17 +1612,33 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       el('p', { class: 'muted small' }, `Föy fotoğrafı: ${f.sheetImageUrl ? 'var' : 'yok'} · Model görseli: ${f.modelImageUrl ? 'var' : 'yok'}. Model görseli yoksa istasyonlarda föy fotoğrafı gösterilir.`),
       el('div', { class: 'row' }, pick('sheet', f.sheetImageUrl ? 'Föy fotoğrafını değiştir' : 'Föy fotoğrafı ekle'), pick('model', f.modelImageUrl ? 'Model görselini değiştir' : 'Model görseli ekle'), msgLine('ph')));
   }
-  async function savePhoto(id, kind, file) {
+  // kartın ve föyün üstünde hızlı resim değiştirme (Planlama ve Yönetim)
+  const canPhoto = () => canWrite() && (S.canEdit || S.role === 'Planlama');
+  function photoPicker(id, f, compact) {
+    const k = 'pq-' + id, open = !!S.drafts[k], mk = 'ph-' + id;
+    const pick = (kind, label) => el('label', { class: 'btn ghost', style: 'cursor:pointer;min-height:36px' }, label,
+      el('input', { type: 'file', accept: 'image/*', id: `pq-${kind}-${id}`, style: 'display:none', disabled: S.saving,
+        onchange: (e) => { const fl = e.target.files && e.target.files[0]; e.target.value = ''; if (fl) { S.drafts[k] = false; savePhoto(id, kind, fl, mk); } } }));
+    return el('div', { class: 'pq' },
+      el('button', { class: 'btn ghost', id: k, style: compact ? 'min-height:30px;padding:2px 8px;font-size:.75rem' : 'min-height:34px;padding:4px 10px;font-size:.8rem', disabled: S.saving, onclick: () => { S.drafts[k] = !open; render(); } },
+        open ? 'Vazgeç' : compact ? (f.modelImageUrl || f.sheetImageUrl ? 'Değiştir' : 'Resim ekle') : f.modelImageUrl || f.sheetImageUrl ? 'Resmi değiştir' : 'Resim ekle'),
+      open ? el('div', { class: 'pq-pop' }, el('p', { class: 'small muted', style: 'margin:0' }, 'Hangisi? Telefonda kamera veya galeri açılır.'),
+        pick('model', f.modelImageUrl ? 'Model resmi (değiştir)' : 'Model resmi'), pick('sheet', f.sheetImageUrl ? 'Föy fotoğrafı (değiştir)' : 'Föy fotoğrafı')) : null,
+      compact ? null : msgLine(mk));
+  }
+  function photoQuick(id, f) { return el('div', { class: 'pq-col' }, foyThumb(f), photoPicker(id, f, true)); }
+  async function savePhoto(id, kind, file, mk = 'ph') {
     if (S.saving) return;
-    if (!S.assets) return setMsg('ph', 'Fotoğraf yükleme bu ortamda kullanılamıyor.', true);
-    S.saving = true; setMsg('ph', 'Fotoğraf yükleniyor…'); render();
+    if (!S.assets) return setMsg(mk, 'Fotoğraf yükleme bu ortamda kullanılamıyor.', true);
+    S.saving = true; setMsg(mk, 'Fotoğraf yükleniyor…'); render();
     try {
+      const prev = (S.foyler.get(id) || {})[kind === 'sheet' ? 'sheetImageUrl' : 'modelImageUrl'];
       const a = await S.assets.upload(await normalizeImage(file));
       const patch = kind === 'sheet' ? { sheetImageUrl: a.url, sheetImageId: a.id } : { modelImageUrl: a.url, modelImageId: a.id };
       await S.db.doc('foyler/' + id).update({ ...patch, updatedAt: nowIso(), updatedRole: roleName() });
-      await logHistory(id, 'foy.foto', kind === 'sheet' ? 'Föy fotoğrafı eklendi' : 'Model görseli eklendi');
-      S.saving = false; setMsg('ph', kind === 'sheet' ? 'Föy fotoğrafı kaydedildi.' : 'Model görseli kaydedildi.');
-    } catch (e) { S.saving = false; setMsg('ph', writeErr(e), true); }
+      await logHistory(id, 'foy.foto', (kind === 'sheet' ? 'Föy fotoğrafı ' : 'Model resmi ') + (prev ? 'değiştirildi' : 'eklendi'));
+      S.saving = false; setMsg(mk, kind === 'sheet' ? 'Föy fotoğrafı kaydedildi.' : 'Model resmi kaydedildi.');
+    } catch (e) { S.saving = false; setMsg(mk, writeErr(e), true); }
   }
   // ---- föyü düzelt: yeni föy formu, mevcut föyün bilgileriyle açılır
   function draftFromFoy(id) {
@@ -2113,7 +2135,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const colors = [...byColor(orderSections(id).cut).values()].map((c) => c.color);
     const avail = Object.fromEntries(Object.keys(FASON_FROM).map((k) => [k, fasonAvailable(id, k)]));
     return el('section', { class: 'panel st-card', id: 'fc-' + id, 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
-      el('div', { class: 'st-head sh' }, sheetBlock(id, f), foyThumb(f),
+      el('div', { class: 'st-head sh' }, canPhoto() && S.msg['ph-' + id] ? el('div', { style: 'flex-basis:100%' }, msgLine('ph-' + id)) : null, sheetBlock(id, f), canPhoto() ? photoQuick(id, f) : foyThumb(f),
         el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')),
           el('div', { class: 'small muted' }, `Elde: kesimden ${fmt(Math.max(0, avail.kesim))} · dikimden ${fmt(Math.max(0, avail.dikim))}`))),
       rows.length ? el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Fason' },
@@ -2192,6 +2214,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
         el('tbody', {}, [...m.values()].sort((a, b) => a.firm.localeCompare(b.firm, 'tr')).map((r) => el('tr', {}, el('td', { style: 'white-space:normal' }, r.firm), el('td', { style: 'white-space:normal' }, [...r.mats].join(', ')),
           el('td', { class: 'n' + (r.open ? ' wrn' : ' ok') }, r.open ? fmt(r.open) : '✓')))))));
   }
+  const GRP_ID = { 'Kumaş': 'kumas', 'Aksesuar': 'aksesuar', 'Ütü-Paket': 'utu' };
+  function setMatGroup(px, o) { S.drafts[px + '-grp'] = o; delete S.drafts[px + '-unit']; delete S.drafts[px + '-perunit']; render(); }
   function planCard(id, f) {
     const px = 'm-' + id; const img = imgUrl(f.modelImageUrl); const orders = materialOrders(id);
     const group = S.drafts[px + '-grp'] || 'Aksesuar';
@@ -2204,7 +2228,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const totalTL = orders.reduce((a, o) => a + (o.total || 0), 0);
     const sel = (key, opts, def) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; render(); } }, opts.map((o) => el('option', { value: o, selected: (S.drafts[key] || def) === o }, o)));
     return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
-      el('div', { class: 'st-head sh' }, sheetBlock(id, f), foyThumb(f),
+      el('div', { class: 'st-head sh' }, canPhoto() && S.msg['ph-' + id] ? el('div', { style: 'flex-basis:100%' }, msgLine('ph-' + id)) : null, sheetBlock(id, f), canPhoto() ? photoQuick(id, f) : foyThumb(f),
         el('div', { style: 'min-width:0;flex:1' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')),
           (() => { const p = pipeline(id); return el('div', { class: 'small muted' }, `Kesilen ${fmt(p.orderTotal)} adet${p.planTotal != null ? ` · föyde istenen ${fmt(p.planTotal)}` : ''}`); })(),
           S.kesimOnay.has(id) ? el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px' },
@@ -2215,6 +2239,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
             : movesOf(id).some((m) => stageOf(m) === 'kesim') ? el('span', { class: 'small muted' }, 'Kesim başlamış')
             : canWrite() ? el('button', { class: 'btn', id: 'ko-' + id, style: 'margin-top:6px;min-height:40px', disabled: S.saving, onclick: () => sendToCut(id) }, 'Kesime gönder') : null),
         el('a', { href: '#foy-' + id, class: 'small' }, 'Föyü aç')),
+      !kumas.length && canWrite() ? [el('h3', {}, 'Kumaş'), el('p', { class: 'small muted', style: 'margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, 'Kumaş siparişi girilmedi.',
+        el('button', { class: 'btn ghost', id: px + '-topgo', style: 'min-height:36px', onclick: () => { setMatGroup(px, 'Kumaş'); setTimeout(() => { const t = document.getElementById(px + '-per'); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true }); } }); } }, 'Top hesapla'))] : null,
       kumas.length ? [el('h3', {}, 'Kumaş'), el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Kumaş' },
         el('thead', {}, el('tr', {}, el('th', {}, 'Kumaş'), el('th', {}, 'Firma'), el('th', { class: 'n' }, 'Sipariş'), el('th', { class: 'n' }, 'Gelen'), el('th', { class: 'n' }, 'Eksik'), el('th', { class: 'n' }, 'Tutar'))),
         el('tbody', {}, kumas.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.base, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o))))))] : null,
@@ -2228,7 +2254,9 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
         el('tbody', {}, other.map((o) => el('tr', {}, el('td', { style: 'white-space:normal' }, o.base, o.color ? el('span', { class: 'chip', style: 'margin-left:6px' }, o.color) : null), ...orow(o))))))] : null,
       totalTL ? el('p', { class: 'small', style: 'text-align:right;margin:0' }, 'Malzeme toplamı: ', el('b', {}, fmtTL(totalTL))) : null,
       canWrite() ? el('div', { class: 'st-form' },
-        field('Grup', el('select', { id: px + '-grp', onchange: (e) => { S.drafts[px + '-grp'] = e.target.value; delete S.drafts[px + '-unit']; delete S.drafts[px + '-perunit']; render(); } }, Object.keys(MAT_GROUPS).map((o) => el('option', { value: o, selected: group === o }, o)))),
+        el('div', { class: 'field', style: 'grid-column:1/-1' }, el('span', { class: 'label' }, 'Ne sipariş edilecek?'),
+          el('div', { class: 'seg', role: 'group', 'aria-label': 'Malzeme grubu', id: px + '-grp', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' }, ['Kumaş', 'Aksesuar', 'Ütü-Paket'].map((o) => el('button', { type: 'button', id: px + '-g-' + GRP_ID[o], 'aria-pressed': String(group === o),
+            onclick: () => setMatGroup(px, o) }, o === 'Kumaş' ? 'Kumaş · top' : o)))),
         group === 'Aksesuar' ? field('Malzeme', sel(px + '-amat', AKSESUAR, AKSESUAR[0]))
           : group === 'Kumaş' ? field('Kumaş', draftInput(px + '-kmat', { maxlength: '120', placeholder: 'örn. 2 iplik' }, f.fabric || 'Kumaş'))
           : field('Malzeme', draftInput(px + '-mat', { list: 'dl-' + group, placeholder: 'örn. Poşet', maxlength: '120' })),
@@ -2319,7 +2347,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
         const px = 'd-' + id; const img = imgUrl(f.modelImageUrl); const bal = stockBalance(id);
         const sel = (key, opts, def, labels) => el('select', { id: key, onchange: (e) => { S.drafts[key] = e.target.value; } }, opts.map((o) => el('option', { value: o, selected: (S.drafts[key] || def) === o }, labels ? labels[o] : o)));
         return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
-          el('div', { class: 'st-head sh' }, sheetBlock(id, f), foyThumb(f),
+          el('div', { class: 'st-head sh' }, canPhoto() && S.msg['ph-' + id] ? el('div', { style: 'flex-basis:100%' }, msgLine('ph-' + id)) : null, sheetBlock(id, f), canPhoto() ? photoQuick(id, f) : foyThumb(f),
             el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')), f.fabric ? el('div', { class: 'small muted' }, 'Kumaş: ' + f.fabric) : null)),
           bal.length ? balanceShort(bal) : el('p', { class: 'muted small' }, 'Henüz giriş yok.'),
           (() => { const wait = materialOrders(id).filter((o) => o.missing > 0); return wait.length ? el('div', { class: 'notice', role: 'note' }, el('b', {}, 'Planlamadan beklenen: '), wait.map((o) => `${o.material} ${fmt(o.missing)} ${o.unit}`).join(' · ')) : null; })(),
