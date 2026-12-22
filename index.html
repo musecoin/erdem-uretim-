@@ -405,7 +405,7 @@ tr.void td { color: var(--muted) }
     return /^https:\/\//.test(u) ? u : null;
   };
   const roleName = () => S.role || 'Rol seçilmedi';
-  const canWrite = () => !!S.db && S.canWrite !== false;
+  const canWrite = () => !!S.db && S.canWrite !== false && !S.ro; // S.ro: sadece görüntüleme ekranı çizilirken
   const go = (h) => { if (location.hash === '#' + h) render(); else location.hash = h; };
 
   // ================================================================ domain: orders, pipeline, checks
@@ -856,7 +856,12 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       else if (STATION_OF[S.role]) body = viewStation(STATION_OF[S.role]);
       else if (S.role === 'Depo') { const [k, t] = subTabs('sub-depo', [['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'depo' ? viewStation('depo') : viewDepo('malzeme')); }
       else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
-      else if (S.role === 'Planlama') body = route === 'yeni' ? el('div', { style: 'display:grid;gap:12px' }, el('a', { href: '#panel', class: 'small' }, '← Planlama'), viewNew()) : route === 'foy' ? viewFoy(m[1]) : viewPlanlama();
+      else if (S.role === 'Planlama') body = route === 'yeni' ? el('div', { style: 'display:grid;gap:12px' }, el('a', { href: '#panel', class: 'small' }, '← Planlama'), viewNew()) : route === 'foy' ? viewFoy(m[1]) : (() => {
+        const [k, t] = subTabs('sub-plan', [['plan', 'Planlama'], ['stok', 'Stok & Depo']]);
+        if (k !== 'stok') return el('div', { style: 'display:grid;gap:14px' }, t, viewPlanlama());
+        S.ro = true; // Planlama stok ve depoyu sadece görür
+        try { return el('div', { style: 'display:grid;gap:14px' }, t, el('p', { class: 'notice', role: 'note', style: 'margin:0' }, 'Sadece görüntüleme. Kumaş girişi Kesimhane\'den, malzeme ve bitmiş ürün girişi Depo\'dan yapılır.'),
+          viewDepo('all'), viewStation('depo')); } finally { S.ro = false; } })();
       else if (route === 'foy') body = viewFoy(m[1]);
       else body = { panel: viewMisses, foyler: viewList, yeni: viewNew, uretim: viewUretim, uyarilar: viewMisses, ozet: viewOzet, roller: viewRoles }[route]();
       view.classList.toggle('home', picking());
