@@ -282,7 +282,7 @@ tr.void td { color: var(--muted) }
   const ROLE_LABEL = { 'Depo': 'Stok & Depo' };
   const roleLabel = (r) => ROLE_LABEL[r] || r;
   const ROLE_INFO = { 'Yönetim': 'Tüm föyler, onaylar, uyarılar ve raporlar', 'Planlama': 'Föy hazırlama, aksesuar ve firmalar', 'Kesimhane': 'Föy talimatına göre yapılan kesim',
-    'Dikimhane': 'Dikimden çıkan adet ve ilerleme', 'Sevkiyat': 'Fasona giden ve gelen ürünler', 'Depo': 'Kumaş ve malzeme stokları' };
+    'Dikimhane': 'Dikimden çıkan adet ve ilerleme', 'Sevkiyat': 'Fasona giden ve gelen ürünler, stok ve depo', 'Depo': 'Kumaş ve malzeme stokları' };
   const LEGACY_ROLE = { 'Fabrika Müdürü': 'Yönetim', 'Üretim Sorumlusu': 'Yönetim', 'Dikim Sorumlusu': 'Dikimhane' }; // earlier role names still map
   const svg = (paths, cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('fill', 'none'); e.setAttribute('stroke', 'currentColor');
     e.setAttribute('stroke-width', '1.6'); e.setAttribute('stroke-linecap', 'round'); e.setAttribute('stroke-linejoin', 'round'); e.setAttribute('aria-hidden', 'true'); if (cls) e.setAttribute('class', cls); e.innerHTML = paths; return e; };
@@ -854,7 +854,8 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       else if (S.role === 'Dikimhane') { const [k, t] = subTabs('sub-dikim', [['dikim', 'Dikim'], ['utupaket', 'Ütü-Paket']]); body = el('div', { style: 'display:grid;gap:14px' }, t, viewStation(k)); }
       else if (STATION_OF[S.role]) body = viewStation(STATION_OF[S.role]);
       else if (S.role === 'Depo') { const [k, t] = subTabs('sub-depo', [['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'depo' ? viewStation('depo') : viewDepo()); }
-      else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
+      else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk'], ['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün depo']]);
+        body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'sevk' ? viewStation('sevk') : k === 'malzeme' ? viewDepo() : k === 'depo' ? viewStation('depo') : viewSevkiyat()); }
       else if (S.role === 'Planlama') body = route === 'yeni' ? el('div', { style: 'display:grid;gap:12px' }, el('a', { href: '#panel', class: 'small' }, '← Planlama'), viewNew()) : route === 'foy' ? viewFoy(m[1]) : viewPlanlama();
       else if (route === 'foy') body = viewFoy(m[1]);
       else body = { panel: viewMisses, foyler: viewList, yeni: viewNew, uretim: viewUretim, uyarilar: viewMisses, ozet: viewOzet, roller: viewRoles }[route]();
