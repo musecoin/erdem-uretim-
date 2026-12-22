@@ -281,8 +281,8 @@ tr.void td { color: var(--muted) }
   const ROLES = ['Yönetim', 'Planlama', 'Kesimhane', 'Dikimhane', 'Sevkiyat', 'Depo'];
   const ROLE_LABEL = { 'Depo': 'Stok & Depo' };
   const roleLabel = (r) => ROLE_LABEL[r] || r;
-  const ROLE_INFO = { 'Yönetim': 'Tüm föyler, onaylar, uyarılar ve raporlar', 'Planlama': 'Föy hazırlama, aksesuar ve firmalar', 'Kesimhane': 'Föy talimatına göre yapılan kesim',
-    'Dikimhane': 'Dikimden çıkan adet ve ilerleme', 'Sevkiyat': 'Fasona giden ve gelen ürünler, stok ve depo', 'Depo': 'Kumaş ve malzeme stokları' };
+  const ROLE_INFO = { 'Yönetim': 'Tüm föyler, onaylar, uyarılar ve raporlar', 'Planlama': 'Föy hazırlama, aksesuar ve firmalar', 'Kesimhane': 'Föy talimatına göre yapılan kesim ve kumaş deposu',
+    'Dikimhane': 'Dikimden çıkan adet ve ilerleme', 'Sevkiyat': 'Fasona giden ve gelen ürünler', 'Depo': 'Malzeme stoku ve bitmiş ürün' };
   const LEGACY_ROLE = { 'Fabrika Müdürü': 'Yönetim', 'Üretim Sorumlusu': 'Yönetim', 'Dikim Sorumlusu': 'Dikimhane' }; // earlier role names still map
   const svg = (paths, cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('fill', 'none'); e.setAttribute('stroke', 'currentColor');
     e.setAttribute('stroke-width', '1.6'); e.setAttribute('stroke-linecap', 'round'); e.setAttribute('stroke-linejoin', 'round'); e.setAttribute('aria-hidden', 'true'); if (cls) e.setAttribute('class', cls); e.innerHTML = paths; return e; };
@@ -852,10 +852,10 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       else if (S.error) body = el('div', { class: 'panel empty' }, el('h2', {}, 'Kayıtlara ulaşılamıyor'), el('p', {}, S.error));
       else if (picking()) body = S.canEdit ? viewRolePicker() : viewNoRole();
       else if (S.role === 'Dikimhane') { const [k, t] = subTabs('sub-dikim', [['dikim', 'Dikim'], ['utupaket', 'Ütü-Paket']]); body = el('div', { style: 'display:grid;gap:14px' }, t, viewStation(k)); }
+      else if (S.role === 'Kesimhane') { const [k, t] = subTabs('sub-kesim', [['kesim', 'Kesim'], ['kumas', 'Kumaş deposu']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'kumas' ? viewDepo('kumas') : viewStation('kesim')); }
       else if (STATION_OF[S.role]) body = viewStation(STATION_OF[S.role]);
-      else if (S.role === 'Depo') { const [k, t] = subTabs('sub-depo', [['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'depo' ? viewStation('depo') : viewDepo()); }
-      else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk'], ['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün depo']]);
-        body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'sevk' ? viewStation('sevk') : k === 'malzeme' ? viewDepo() : k === 'depo' ? viewStation('depo') : viewSevkiyat()); }
+      else if (S.role === 'Depo') { const [k, t] = subTabs('sub-depo', [['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'depo' ? viewStation('depo') : viewDepo('malzeme')); }
+      else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
       else if (S.role === 'Planlama') body = route === 'yeni' ? el('div', { style: 'display:grid;gap:12px' }, el('a', { href: '#panel', class: 'small' }, '← Planlama'), viewNew()) : route === 'foy' ? viewFoy(m[1]) : viewPlanlama();
       else if (route === 'foy') body = viewFoy(m[1]);
       else body = { panel: viewMisses, foyler: viewList, yeni: viewNew, uretim: viewUretim, uyarilar: viewMisses, ozet: viewOzet, roller: viewRoles }[route]();
@@ -1539,7 +1539,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         const fresh = snap.docs.filter((x) => x.exists).map((x) => ({ id: x.id, ...(x.data() || {}) })).filter((x) => x.foyId === foyId);
         S.stok = [...S.stok.filter((x) => x.foyId !== foyId), ...fresh];
         const again = short(fresh); if (again) { const e = new Error(again); e.code = 'stale'; throw e; }
-        await S.db.collection('stok').doc(rid()).set({ foyId, type, material: mat.slice(0, 120), qty, unit, at: nowIso(), role: roleName(), uid: S.uid || null });
+        const grp = S.drafts[px + '-grp']; await S.db.collection('stok').doc(rid()).set({ foyId, type, material: mat.slice(0, 120), qty, unit, ...(grp ? { group: grp } : {}), at: nowIso(), role: roleName(), uid: S.uid || null });
         await logHistory(foyId, 'stok', `Stok ${type.toLocaleLowerCase('tr-TR')}: ${fmt(qty)} ${unit} ${mat}`);
       });
       delete S.drafts[px + '-qty']; S.saving = false; setMsg(mk, 'Stok hareketi kaydedildi.');
@@ -2342,14 +2342,23 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
   // ---- Stok & Depo: üstte menülü giriş formu, beklenen siparişler, altta föy bazında stok
   const DG_UNITS = ['top', 'kg', 'm', 'adet'];
   const dgDefUnit = (g) => (g === 'Kumaş' ? 'top' : 'adet');
+  const DG_GROUPS = { kumas: ['Kumaş'], malzeme: ['Aksesuar', 'Ütü-Paket'], all: ['Kumaş', 'Aksesuar', 'Ütü-Paket'] };
+  const orderGroup = (id, o) => (MAT_GROUPS[o.group] ? o.group : isFabric({ material: o.base || o.material }, S.foyler.get(id) || {}) ? 'Kumaş' : 'Aksesuar');
+  // stok satırının grubu: kayıttaki grup → aynı adlı sipariş → föy kumaşı / top birimi
+  function stockGroup(id, material, unit) {
+    const n = norm(material), rec = S.stok.find((x) => x.foyId === id && MAT_GROUPS[x.group] && norm(x.material) === n); if (rec) return rec.group;
+    const o = materialOrders(id).find((x) => norm(x.material) === n); if (o) return orderGroup(id, o);
+    const f = S.foyler.get(id) || {}; const fab = norm(f.fabric || '');
+    return (fab && (n === fab || n.startsWith(fab + ' '))) || isFabric({ material }, f) || unit === 'top' ? 'Kumaş' : 'Aksesuar';
+  }
   function dgOptions(id, g) {
-    const f = S.foyler.get(id) || {}; const ord = materialOrders(id).filter((o) => (o.group || (isFabric({ material: o.base }, f) ? 'Kumaş' : 'Aksesuar')) === g).map((o) => o.base);
+    const f = S.foyler.get(id) || {}; const ord = materialOrders(id).filter((o) => orderGroup(id, o) === g).map((o) => o.base);
     const base = g === 'Kumaş' ? [f.fabric || 'Kumaş'] : MAT_GROUPS[g] || [];
     return [...new Set([...ord, ...base].filter(Boolean).map((x) => String(x).trim()))];
   }
-  function dgState(act) {
+  function dgState(act, mode) {
     const d = S.drafts; let id = d['dg-foy']; if (!id || !act.some(([k]) => k === id)) id = act[0][0];
-    const g = MAT_GROUPS[d['dg-grp']] ? d['dg-grp'] : 'Kumaş';
+    const g = DG_GROUPS[mode].includes(d['dg-grp']) ? d['dg-grp'] : DG_GROUPS[mode][0];
     const opts = dgOptions(id, g); const msel = opts.includes(d['dg-mat']) || d['dg-mat'] === 'Diğer' ? d['dg-mat'] : opts[0];
     const mat = msel === 'Diğer' ? String(d['dg-matx'] || '').trim() : msel;
     const cols = foyColors(id); const csel = ['Renksiz', ...cols, 'Diğer renk'].includes(d['dg-col']) ? d['dg-col'] : 'Renksiz';
@@ -2366,60 +2375,62 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     if (!o.color) d['dg-col'] = 'Renksiz'; else if (cols.includes(o.color)) d['dg-col'] = o.color; else { d['dg-col'] = 'Diğer renk'; d['dg-colx'] = o.color; }
     render(); setTimeout(() => { const t = document.getElementById('dg-form'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); const q = document.getElementById('dg-qty'); if (q) q.focus({ preventScroll: true }); });
   }
-  async function saveDepoIn(act) {
-    const st = dgState(act);
+  async function saveDepoIn(act, mode) {
+    const st = dgState(act, mode);
     if (!st.mat) return setMsg('dg', 'Malzeme adını yazın.', true);
     if (st.csel === 'Diğer renk' && !st.color) return setMsg('dg', 'Renk adını yazın.', true);
-    Object.assign(S.drafts, { 'dgx-mat': st.full, 'dgx-type': S.drafts['dg-type'] || 'Giriş', 'dgx-unit': st.unit, 'dgx-qty': S.drafts['dg-qty'] });
+    Object.assign(S.drafts, { 'dgx-grp': st.g, 'dgx-mat': st.full, 'dgx-type': S.drafts['dg-type'] || 'Giriş', 'dgx-unit': st.unit, 'dgx-qty': S.drafts['dg-qty'] });
     const q = parseAmount(S.drafts['dg-qty'], st.unit).value, type = S.drafts['dgx-type'];
     await addStock(st.id, 'dgx', 'dg');
     if (!S.msg.dg?.bad) { delete S.drafts['dg-qty']; setMsg('dg', `Kaydedildi: ${foyTitle(S.foyler.get(st.id) || {})} · ${type} ${fmt(q)} ${st.unit} ${st.full}`); }
   }
-  function viewDepo() {
+  function viewDepo(mode = 'all') {
+    if (!DG_GROUPS[mode]) mode = 'all';
+    const KUM = mode === 'kumas', title = KUM ? 'Kumaş deposu' : mode === 'malzeme' ? 'Malzeme stoku' : 'Stok & Depo';
     if (loading() && !S.foyler.size) return waitBox();
     const act = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı').sort((a, b) => String(b[1].partyNo || '').localeCompare(String(a[1].partyNo || ''), 'tr', { numeric: true }));
-    if (!act.length) return el('div', { style: 'display:grid;gap:14px' }, el('h1', {}, 'Stok & Depo'), el('div', { class: 'panel empty' }, el('p', {}, 'Açık föy yok.')));
-    const st = dgState(act); const d = S.drafts;
+    if (!act.length) return el('div', { style: 'display:grid;gap:14px' }, el('h1', {}, title), el('div', { class: 'panel empty' }, el('p', {}, 'Açık föy yok.')));
+    const st = dgState(act, mode); const d = S.drafts, GR = DG_GROUPS[mode];
     const reset = (...ks) => { for (const k of ks) delete d[k]; };
     const sel = (key, opts, cur, onch) => el('select', { id: key, onchange: (e) => { d[key] = e.target.value; onch?.(); render(); } }, opts.map(([v, t]) => el('option', { value: v, selected: v === cur }, t)));
-    const waiting = act.flatMap(([id, f]) => materialOrders(id).filter((o) => o.missing > 0).map((o) => ({ id, f, o })));
+    const waiting = act.flatMap(([id, f]) => materialOrders(id).filter((o) => o.missing > 0 && GR.includes(orderGroup(id, o))).map((o) => ({ id, f, o })));
     const bal = st.full ? stockBalance(st.id).find((b) => norm(b.material) === norm(st.full) && b.unit === st.unit) : null;
     const form = canWrite() ? el('section', { class: 'panel', id: 'dg-form', 'aria-label': 'Malzeme ve kumaş girişi', style: 'display:grid;gap:12px' },
-      el('h2', { style: 'margin:0' }, 'Gelen kumaş ve malzeme girişi'),
+      el('h2', { style: 'margin:0' }, KUM ? 'Kumaş girişi ve çıkışı' : mode === 'malzeme' ? 'Gelen malzeme girişi' : 'Gelen kumaş ve malzeme girişi'),
       el('div', { class: 'form' },
         field('Föy (parti · model)', sel('dg-foy', act.map(([id, f]) => [id, `${foyTitle(f)} · ${f.modelCode || '—'}${f.fabric ? ' · ' + f.fabric : ''}`]), st.id, () => reset('dg-mat', 'dg-matx', 'dg-col', 'dg-colx', 'dg-unit'))),
-        el('div', { class: 'field', style: 'grid-column:1/-1' }, el('span', { class: 'label' }, 'Ne geldi?'),
-          el('div', { class: 'seg', role: 'group', 'aria-label': 'Malzeme grubu', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' }, ['Kumaş', 'Aksesuar', 'Ütü-Paket'].map((o) => el('button', { type: 'button', id: 'dg-g-' + GRP_ID[o], 'aria-pressed': String(st.g === o),
-            onclick: () => { d['dg-grp'] = o; reset('dg-mat', 'dg-matx', 'dg-unit'); render(); } }, o)))),
+        GR.length > 1 ? el('div', { class: 'field', style: 'grid-column:1/-1' }, el('span', { class: 'label' }, 'Ne geldi?'),
+          el('div', { class: 'seg', role: 'group', 'aria-label': 'Malzeme grubu', style: `grid-template-columns:repeat(${GR.length},minmax(0,1fr))` }, GR.map((o) => el('button', { type: 'button', id: 'dg-g-' + GRP_ID[o], 'aria-pressed': String(st.g === o),
+            onclick: () => { d['dg-grp'] = o; reset('dg-mat', 'dg-matx', 'dg-unit'); render(); } }, o)))) : null,
         field(st.g === 'Kumaş' ? 'Kumaş çeşidi' : 'Malzeme', sel('dg-mat', [...st.opts.map((o) => [o, o]), ['Diğer', st.g === 'Kumaş' ? 'Diğer kumaş (yaz)' : 'Diğer (yaz)']], st.msel, () => reset('dg-unit'))),
         st.msel === 'Diğer' ? field(st.g === 'Kumaş' ? 'Kumaş adı' : 'Malzeme adı', draftInput('dg-matx', { placeholder: st.g === 'Kumaş' ? 'örn. Süprem 30/1' : 'örn. Lastik', maxlength: '100' })) : null,
         field('Renk', sel('dg-col', [['Renksiz', 'Renksiz'], ...st.cols.map((c) => [c, c]), ['Diğer renk', 'Diğer renk (yaz)']], st.csel, () => reset('dg-unit'))),
         st.csel === 'Diğer renk' ? field('Renk adı', draftInput('dg-colx', { placeholder: 'örn. Ekru', maxlength: '40' })) : null,
-        field('İşlem', sel('dg-type', ['Giriş', 'Çıkış', 'İade', 'Fire'].map((t) => [t, STOCK_LABEL[t]]), d['dg-type'] || 'Giriş')),
+        field('İşlem', sel('dg-type', ['Giriş', 'Çıkış', 'İade', 'Fire'].map((t) => [t, KUM && t === 'Çıkış' ? 'Çıkış (kesime alınan)' : STOCK_LABEL[t]]), d['dg-type'] || 'Giriş')),
         field(st.g === 'Kumaş' ? 'Miktar (top sayısı veya kg/m)' : 'Miktar', draftInput('dg-qty', { inputmode: 'decimal', placeholder: '0' })),
         field('Birim', sel('dg-unit', DG_UNITS.map((u) => [u, u]), st.unit))),
       st.ord ? el('p', { class: 'small', id: 'dg-ord', style: 'margin:0' }, `Siparişte: ${fmt(st.ord.ordered)} ${st.ord.unit} · gelen ${fmt(st.ord.received)} · `, st.ord.missing > 0 ? el('b', {}, `eksik ${fmt(st.ord.missing)} ${st.ord.unit}`) : el('b', { style: 'color:var(--ok)' }, 'tamamı geldi'),
         st.ord.unit !== st.unit ? el('span', { class: 'bad' }, ` · sipariş birimi ${st.ord.unit}; aynı birimle girin ki eşleşsin`) : null) : null,
       bal ? el('p', { class: 'small muted', style: 'margin:0' }, `Bu föyde stokta: ${fmt(bal.kalan)} ${bal.unit} ${st.full}`) : null,
       el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
-        el('button', { class: 'btn', id: 'dg-save', disabled: S.saving, onclick: () => saveDepoIn(act) }, 'Kaydet'),
+        el('button', { class: 'btn', id: 'dg-save', disabled: S.saving, onclick: () => saveDepoIn(act, mode) }, 'Kaydet'),
         st.full ? el('span', { class: 'small muted' }, `Kayıt adı: ${st.full}`) : null),
       msgLine('dg')) : null;
     const wait = waiting.length ? el('section', { class: 'panel', 'aria-label': 'Beklenen malzemeler', style: 'display:grid;gap:8px' },
-      el('h2', { style: 'margin:0' }, `Siparişi verilmiş, gelmesi beklenen (${waiting.length})`),
+      el('h2', { style: 'margin:0' }, `${KUM ? 'Siparişi verilmiş kumaş' : 'Siparişi verilmiş'}, gelmesi beklenen (${waiting.length})`),
       el('div', { class: 'scroll' }, el('table', { class: 'qt' }, el('thead', {}, el('tr', {}, el('th', {}, 'Föy'), el('th', {}, 'Malzeme'), el('th', { class: 'n' }, 'Eksik'), canWrite() ? el('th') : null)),
         el('tbody', {}, waiting.map(({ id, f, o }) => el('tr', {}, el('td', {}, foyTitle(f)), el('td', { style: 'white-space:normal' }, o.material, o.firms.length ? el('div', { class: 'small muted' }, o.firms.join(', ')) : null),
           el('td', { class: 'n' }, `${fmt(o.missing)} ${o.unit}`),
           canWrite() ? el('td', {}, el('button', { class: 'btn ghost', style: 'min-height:32px;padding:0 10px', id: `dg-w-${id}-${norm(o.material).replace(/[^a-z0-9]+/g, '-')}`, onclick: () => dgPrefill(id, o) }, 'Geldi')) : null)))))) : null;
     return el('div', { style: 'display:grid;gap:14px' },
-      el('div', {}, el('h1', {}, 'Stok & Depo'), el('p', { class: 'muted small' }, `${act.length} föy · kumaş ve malzeme giriş-çıkışı`)),
+      el('div', {}, el('h1', {}, title), el('p', { class: 'muted small' }, `${act.length} föy · ${KUM ? 'kumaş giriş-çıkışı' : mode === 'malzeme' ? 'aksesuar ve ütü-paket malzemesi giriş-çıkışı' : 'kumaş ve malzeme giriş-çıkışı'}`)),
       form, wait,
-      el('h2', { style: 'margin:4px 0 0' }, 'Föylere göre stok'),
+      el('h2', { style: 'margin:4px 0 0' }, KUM ? 'Föylere göre kumaş' : 'Föylere göre stok'),
       act.map(([id, f]) => {
-        const b = stockBalance(id);
+        const b = stockBalance(id).filter((r) => GR.includes(stockGroup(id, r.material, r.unit)));
         return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
           el('div', { class: 'st-head sh' }, canPhoto() && S.msg['ph-' + id] ? el('div', { style: 'flex-basis:100%' }, msgLine('ph-' + id)) : null, sheetBlock(id, f), canPhoto() ? photoQuick(id, f) : foyThumb(f),
-            el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')), f.fabric ? el('div', { class: 'small muted' }, 'Kumaş: ' + f.fabric) : null)),
+            el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')), f.fabric && mode !== 'malzeme' ? el('div', { class: 'small muted' }, 'Kumaş: ' + f.fabric) : null)),
           b.length ? balanceShort(b) : el('p', { class: 'muted small' }, 'Henüz giriş yok.'),
           canWrite() ? el('button', { class: 'btn ghost', id: 'dg-pick-' + id, style: 'justify-self:start;min-height:36px', onclick: () => { d['dg-foy'] = id; reset('dg-mat', 'dg-matx', 'dg-col', 'dg-colx', 'dg-unit', 'dg-qty'); render(); setTimeout(() => document.getElementById('dg-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); } }, 'Bu föye giriş yap') : null);
       }));
