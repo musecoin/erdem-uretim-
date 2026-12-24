@@ -853,6 +853,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const m = /^foy-([A-Za-z0-9_.~:@+-]+)$/.exec(h);
     const route = m ? 'foy' : (ROUTES.includes(h) ? h : 'panel');
     preserve(() => {
+      S.svShown = false;
       renderTabs(route);
       if (S.needLogin || !S.dataStarted) { const tb = document.getElementById('tabs'); if (tb) tb.hidden = true; }
       const banner = null;
@@ -2095,13 +2096,13 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       .filter(({ id, p, st }) => (stageKey === 'kesim' && !st.free ? cutTotals(id, stationRows(id, 'kesim').rows).some((t) => t.done < t.plan)
         : st.free ? ['Yeni', 'Kesim'].includes(p.current) : st.input > 0 && st.remaining > 0))
       .sort((a, b) => String(a.f.dueDate || '9999').localeCompare(String(b.f.dueDate || '9999')));
-    const workAll = work; if (stageKey === 'sevk' && S.svq) { const q = norm(S.svq); work = work.filter(({ id, f }) => foyHit(id, f, q)); }
+    const workAll = work; if (S.svq) { const q = norm(S.svq); work = work.filter(({ id, f }) => foyHit(id, f, q)); }
     return el('div', { style: 'display:grid;gap:14px' },
       el('div', {}, el('h1', {}, label), el('p', { class: 'muted small' }, workAll.length ? `${workAll.length} föy bekliyor.` : ''),
         msgLine('st-' + stageKey),
         stDef.fason ? el('p', { class: 'muted small' }, `${stDef.fason} fasonundan dönenler Sevkiyat'ın teslim alma kaydıyla kendiliğinden sayılır; buraya yalnız içeride yapılanı girin.`) : null),
-      stageKey === 'sevk' && workAll.length > 1 ? sevkSearch(work.length, workAll.length) : null,
-      work.length ? work.map(({ id, f }) => stationCard(id, f, stageKey)) : stageKey === 'sevk' && S.svq && workAll.length ? null : el('div', { class: 'panel empty' }, el('p', {}, `${label} için bekleyen föy yok.`)));
+      workAll.length > 1 || S.svq ? sevkSearch(work.length, workAll.length) : null,
+      work.length ? work.map(({ id, f }) => stationCard(id, f, stageKey)) : S.svq && workAll.length ? null : el('div', { class: 'panel empty' }, el('p', {}, `${label} için bekleyen föy yok.`)));
   }
 
   function stationCard(id, f, stageKey) {
@@ -2206,6 +2207,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   // Sevkiyat föy arama: parti, model, müşteri, kumaş veya renk
   const foyHit = (id, f, q) => !q || norm([f.partyNo, f.modelCode, f.customer, f.fabric, foyTitle(f), ...foyColors(id)].filter(Boolean).join(' ')).includes(q);
   function sevkSearch(n, total) {
+    if (S.svShown) return null; S.svShown = true; // bir ekranda tek arama kutusu
     return el('div', { style: 'display:grid;gap:4px' },
       el('input', { id: 'sv-q', type: 'search', class: 'field', style: 'min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:0 14px;font-size:1rem', placeholder: '🔍 Föy ara: parti no, model, renk…', 'aria-label': 'Föy ara', value: S.svq || '', oninput: (e) => { S.svq = e.target.value; render(); } }),
       S.svq ? el('div', { class: 'small muted', id: 'sv-n' }, n ? `${n} föy bulundu (toplam ${total}). ` : `"${S.svq}" ile eşleşen föy yok. `, el('button', { type: 'button', class: 'linkish', id: 'sv-clear', onclick: () => { S.svq = ''; render(); } }, 'Aramayı temizle')) : null);
@@ -2217,7 +2219,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const firms = [...new Set(S.sevkler.map((x) => x.firm).filter(Boolean))];
     return el('div', { style: 'display:grid;gap:14px' },
       el('div', {}, el('h1', {}, 'Sevkiyat'), el('p', { class: 'muted small' }, 'Kesimden ve dikimden fasona giden, fasondan gelen ürünler')),
-      all.length > 1 ? sevkSearch(act.length, all.length) : null,
+      all.length > 1 || q ? sevkSearch(act.length, all.length) : null,
       S.sample && S.imagesOk && canWrite() ? el('section', { class: 'panel', style: 'display:grid;gap:8px' },
         el('div', { class: 'row' }, el('span', { class: 'btn ghost file-btn' }, S.irs.busy ? 'İrsaliye okunuyor…' : 'İrsaliyeden doldur',
           el('input', { id: 'irs-photo', type: 'file', accept: 'image/*', 'aria-label': 'İrsaliye fotoğrafı', disabled: S.irs.busy || null, onchange: readIrsaliye }))),
@@ -2321,14 +2323,16 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
   /** Planlama: prepare föys and order accessories / iron-pack materials per föy. */
   function viewPlanlama() {
     if (loading() && !S.foyler.size) return waitBox();
-    const act = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı').sort((a, b) => String(b[1].createdAt || '').localeCompare(String(a[1].createdAt || '')));
+    const all = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı').sort((a, b) => String(b[1].createdAt || '').localeCompare(String(a[1].createdAt || '')));
+    const q = norm(S.svq || ''), act = all.filter(([id, f]) => foyHit(id, f, q));
     return el('div', { style: 'display:grid;gap:14px' },
       el('div', { class: 'row between' }, el('div', {}, el('h1', {}, 'Planlama'), el('p', { class: 'muted small' }, 'Föy hazırlama · aksesuar ve ütü-paket malzeme siparişi')),
         el('a', { class: 'btn', href: '#yeni' }, '+ Yeni föy hazırla')),
+      all.length > 1 || q ? sevkSearch(act.length, all.length) : null,
       el('datalist', { id: 'dl-Ütü-Paket' }, MAT_GROUPS['Ütü-Paket'].map((x) => el('option', { value: x }))),
       el('datalist', { id: 'dl-firma' }, [...new Set(S.malzSip.map((o) => o.firm).filter(Boolean))].map((x) => el('option', { value: x }))),
-      firmList(),
-      act.length ? act.map(([id, f]) => planCard(id, f)) : el('div', { class: 'panel empty' }, el('p', {}, 'Açık föy yok. Yeni föy hazırlayın.')));
+      q ? null : firmList(),
+      act.length ? act.map(([id, f]) => planCard(id, f)) : all.length ? null : el('div', { class: 'panel empty' }, el('p', {}, 'Açık föy yok. Yeni föy hazırlayın.')));
   }
   /** Suppliers and what each one supplies, from all orders; open shortage per firm. */
   function firmList() {
@@ -2520,7 +2524,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
     const st = dgState(act, mode); const d = S.drafts, GR = DG_GROUPS[mode];
     const reset = (...ks) => { for (const k of ks) delete d[k]; };
     const sel = (key, opts, cur, onch) => el('select', { id: key, onchange: (e) => { d[key] = e.target.value; onch?.(); render(); } }, opts.map(([v, t]) => el('option', { value: v, selected: v === cur }, t)));
-    const waiting = act.flatMap(([id, f]) => materialOrders(id).filter((o) => o.missing > 0 && GR.includes(orderGroup(id, o))).map((o) => ({ id, f, o })));
+    const q = norm(S.svq || ''), shown = act.filter(([id, f]) => foyHit(id, f, q));
+    const waiting = shown.flatMap(([id, f]) => materialOrders(id).filter((o) => o.missing > 0 && GR.includes(orderGroup(id, o))).map((o) => ({ id, f, o })));
     const bal = st.full ? stockBalance(st.id).find((b) => norm(b.material) === norm(st.full) && b.unit === st.unit) : null;
     const form = canWrite() ? el('section', { class: 'panel', id: 'dg-form', 'aria-label': 'Malzeme ve kumaş girişi', style: 'display:grid;gap:12px' },
       el('h2', { style: 'margin:0' }, KUM ? 'Kumaş girişi ve çıkışı' : mode === 'malzeme' ? 'Gelen malzeme girişi' : 'Gelen kumaş ve malzeme girişi'),
@@ -2551,9 +2556,10 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
           canWrite() ? el('td', {}, el('button', { class: 'btn ghost', style: 'min-height:32px;padding:0 10px', id: `dg-w-${id}-${norm(o.material).replace(/[^a-z0-9]+/g, '-')}`, onclick: () => dgPrefill(id, o) }, 'Geldi')) : null)))))) : null;
     return el('div', { style: 'display:grid;gap:14px' },
       el('div', {}, el('h1', {}, title), el('p', { class: 'muted small' }, `${act.length} föy · ${KUM ? 'kumaş giriş-çıkışı' : mode === 'malzeme' ? 'aksesuar ve ütü-paket malzemesi giriş-çıkışı' : 'kumaş ve malzeme giriş-çıkışı'}`)),
+      act.length > 1 || q ? sevkSearch(shown.length, act.length) : null,
       form, wait,
       el('h2', { style: 'margin:4px 0 0' }, KUM ? 'Föylere göre kumaş' : 'Föylere göre stok'),
-      act.map(([id, f]) => {
+      shown.map(([id, f]) => {
         const b = stockBalance(id).filter((r) => GR.includes(stockGroup(id, r.material, r.unit)));
         return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
           el('div', { class: 'st-head sh' }, canPhoto() && S.msg['ph-' + id] ? el('div', { style: 'flex-basis:100%' }, msgLine('ph-' + id)) : null, sheetBlock(id, f), canPhoto() ? photoQuick(id, f) : foyThumb(f),
