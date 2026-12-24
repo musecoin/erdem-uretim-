@@ -865,7 +865,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       else if (S.role === 'Kesimhane') { const [k, t] = subTabs('sub-kesim', [['kesim', 'Kesim'], ['kumas', 'Kumaş deposu']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Kesimhane'), t, k === 'kumas' ? viewDepo('kumas') : viewStation('kesim')); }
       else if (STATION_OF[S.role]) body = viewStation(STATION_OF[S.role]);
       else if (S.role === 'Depo') { const [k, t] = subTabs('sub-depo', [['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'depo' ? viewStation('depo') : viewDepo('malzeme')); }
-      else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Sevkiyat'), t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
+      else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Sevkiyat'), cutWaiting(), t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
       else if (S.role === 'Planlama') body = route === 'yeni' ? el('div', { style: 'display:grid;gap:12px' }, el('a', { href: '#panel', class: 'small' }, '← Planlama'), viewNew()) : route === 'foy' ? viewFoy(m[1]) : (() => {
         const [k, t] = subTabs('sub-plan', [['plan', 'Planlama'], ['stok', 'Stok & Depo']]);
         if (k !== 'stok') return el('div', { style: 'display:grid;gap:14px' }, myIssues('Planlama', ['Depo']), t, viewPlanlama());
@@ -1118,6 +1118,22 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       el('details', { open: open || null, ontoggle: (e) => { S.drafts[k] = e.target.open; } },
         el('summary', { style: 'cursor:pointer' }, el('b', {}, `Size düşen ${items.length} açık konu`), errs ? ` · ${errs} hata` : '', el('span', { class: 'small muted' }, ' (Yönetim de görür)')), list(items)),
       exBlock);
+  }
+  // Sevkiyat: kesimden çıkmış, henüz fasona (baskı, nakış, atölye…) gönderilmemiş mal
+  function cutWaiting() {
+    if (loading() && !S.foyler.size) return null;
+    const rows = activeFoys().map(([id, f]) => ({ id, f, n: Math.max(0, fasonAvailable(id, 'kesim') || 0), bitti: !!(S.kesimOnay.get(id) || {}).kesimBitti || (() => { const tt = cutTotals(id, stationRows(id, 'kesim').rows); return tt.length > 0 && tt.every((t) => t.done >= t.plan); })() }))
+      .filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
+    if (!rows.length) return null;
+    const tot = rows.reduce((a, r) => a + r.n, 0), k = 'cw-open', open = S.drafts[k] ?? true;
+    const goSend = (id) => { Object.assign(S.drafts, { 'sub-sevk': 'fason', ['f-' + id + '-dir']: 'gonder', ['f-' + id + '-from']: 'kesim' }); render();
+      setTimeout(() => { const c = document.getElementById('fc-' + id); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); const q = document.getElementById('f-' + id + '-proc'); if (q) q.focus({ preventScroll: true }); }); };
+    return el('details', { class: 'issue-sum', id: 'cut-waiting', open: open || null, ontoggle: (e) => { S.drafts[k] = e.target.open; }, style: 'border-color:color-mix(in srgb, var(--accent) 55%, var(--line))' },
+      el('summary', { style: 'cursor:pointer' }, el('b', {}, `Kesimden çıktı, gönderilmeyi bekliyor: ${fmt(tot)} adet`), ` · ${rows.length} föy`),
+      el('ul', { class: 'issues', style: 'margin-top:8px' }, rows.map((r) => el('li', { style: 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap' },
+        el('span', {}, el('a', { href: '#foy-' + r.id }, foyTitle(r.f) + (r.f.modelCode ? ' · ' + r.f.modelCode : '')), ` · ${fmt(r.n)} adet elde`, r.bitti ? el('span', { class: 'small', style: 'color:var(--ok)' }, ' · kesim bitti') : el('span', { class: 'small muted' }, ' · kesim sürüyor')),
+        canWrite() ? el('button', { class: 'btn ghost', id: 'cw-' + r.id, style: 'min-height:34px;padding:0 12px', onclick: () => goSend(r.id) }, 'Gönder') : null))),
+      el('p', { class: 'small muted', style: 'margin:6px 0 0' }, '"Gönder"e basınca föyün formu açılır; işlemi (Baskı, Nakış, Atölye…) seçip kaydedin.'));
   }
   function viewMisses() {
     if (loading() && !S.foyler.size) return waitBox();
