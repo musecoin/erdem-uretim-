@@ -861,8 +861,8 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       if (S.needLogin) body = viewLogin();
       else if (S.error) body = el('div', { class: 'panel empty' }, el('h2', {}, 'Kayıtlara ulaşılamıyor'), el('p', {}, S.error));
       else if (picking()) body = S.canEdit ? viewRolePicker() : viewNoRole();
-      else if (S.role === 'Dikimhane') { const [k, t] = subTabs('sub-dikim', [['dikim', 'Dikim'], ['utupaket', 'Ütü-Paket']]); body = el('div', { style: 'display:grid;gap:14px' }, t, viewStation(k)); }
-      else if (S.role === 'Kesimhane') { const [k, t] = subTabs('sub-kesim', [['kesim', 'Kesim'], ['kumas', 'Kumaş deposu']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'kumas' ? viewDepo('kumas') : viewStation('kesim')); }
+      else if (S.role === 'Dikimhane') { const [k, t] = subTabs('sub-dikim', [['dikim', 'Dikim'], ['utupaket', 'Ütü-Paket']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Dikimhane'), t, viewStation(k)); }
+      else if (S.role === 'Kesimhane') { const [k, t] = subTabs('sub-kesim', [['kesim', 'Kesim'], ['kumas', 'Kumaş deposu']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Kesimhane'), t, k === 'kumas' ? viewDepo('kumas') : viewStation('kesim')); }
       else if (STATION_OF[S.role]) body = viewStation(STATION_OF[S.role]);
       else if (S.role === 'Depo') { const [k, t] = subTabs('sub-depo', [['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'depo' ? viewStation('depo') : viewDepo('malzeme')); }
       else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Sevkiyat'), t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
