@@ -2088,18 +2088,20 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const label = stageKey === 'kesim' ? 'Kesimhane' : stageLabel(stageKey);
     const stDef = STAGES.find((s) => s.key === stageKey);
     if (loading() && !S.foyler.size) return waitBox();
-    const work = activeFoys().map(([id, f]) => { const p = pipeline(id); return { id, f, p, st: p.stages.find((s) => s.key === stageKey) }; })
+    let work = activeFoys().map(([id, f]) => { const p = pipeline(id); return { id, f, p, st: p.stages.find((s) => s.key === stageKey) }; })
       .filter(({ id, p, st }) => stageKey !== 'kesim' || S.kesimOnay.has(id) || movesOf(id).some((m) => stageOf(m) === 'kesim'))
       .filter(({ id }) => stageKey !== 'kesim' || !(S.kesimOnay.get(id) || {}).kesimBitti)
       // kesim: renklerden biri bile bitmediyse föy listede kalır (fazla kesilen renk toplamı doldursa da); "Kesim bitti" ile kapanır
       .filter(({ id, p, st }) => (stageKey === 'kesim' && !st.free ? cutTotals(id, stationRows(id, 'kesim').rows).some((t) => t.done < t.plan)
         : st.free ? ['Yeni', 'Kesim'].includes(p.current) : st.input > 0 && st.remaining > 0))
       .sort((a, b) => String(a.f.dueDate || '9999').localeCompare(String(b.f.dueDate || '9999')));
+    const workAll = work; if (stageKey === 'sevk' && S.svq) { const q = norm(S.svq); work = work.filter(({ id, f }) => foyHit(id, f, q)); }
     return el('div', { style: 'display:grid;gap:14px' },
-      el('div', {}, el('h1', {}, label), el('p', { class: 'muted small' }, work.length ? `${work.length} föy bekliyor.` : ''),
+      el('div', {}, el('h1', {}, label), el('p', { class: 'muted small' }, workAll.length ? `${workAll.length} föy bekliyor.` : ''),
         msgLine('st-' + stageKey),
         stDef.fason ? el('p', { class: 'muted small' }, `${stDef.fason} fasonundan dönenler Sevkiyat'ın teslim alma kaydıyla kendiliğinden sayılır; buraya yalnız içeride yapılanı girin.`) : null),
-      work.length ? work.map(({ id, f }) => stationCard(id, f, stageKey)) : el('div', { class: 'panel empty' }, el('p', {}, `${label} için bekleyen föy yok.`)));
+      stageKey === 'sevk' && workAll.length > 1 ? sevkSearch(work.length, workAll.length) : null,
+      work.length ? work.map(({ id, f }) => stationCard(id, f, stageKey)) : stageKey === 'sevk' && S.svq && workAll.length ? null : el('div', { class: 'panel empty' }, el('p', {}, `${label} için bekleyen föy yok.`)));
   }
 
   function stationCard(id, f, stageKey) {
@@ -2201,12 +2203,21 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     }
     return null;
   }
+  // Sevkiyat föy arama: parti, model, müşteri, kumaş veya renk
+  const foyHit = (id, f, q) => !q || norm([f.partyNo, f.modelCode, f.customer, f.fabric, foyTitle(f), ...foyColors(id)].filter(Boolean).join(' ')).includes(q);
+  function sevkSearch(n, total) {
+    return el('div', { style: 'display:grid;gap:4px' },
+      el('input', { id: 'sv-q', type: 'search', class: 'field', style: 'min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:0 14px;font-size:1rem', placeholder: '🔍 Föy ara: parti no, model, renk…', 'aria-label': 'Föy ara', value: S.svq || '', oninput: (e) => { S.svq = e.target.value; render(); } }),
+      S.svq ? el('div', { class: 'small muted', id: 'sv-n' }, n ? `${n} föy bulundu (toplam ${total}). ` : `"${S.svq}" ile eşleşen föy yok. `, el('button', { type: 'button', class: 'linkish', id: 'sv-clear', onclick: () => { S.svq = ''; render(); } }, 'Aramayı temizle')) : null);
+  }
   function viewSevkiyat() {
     if (loading() && !S.foyler.size) return waitBox();
-    const act = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı').sort((a, b) => String(a[1].dueDate || '9999').localeCompare(String(b[1].dueDate || '9999')));
+    const all = activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı').sort((a, b) => String(a[1].dueDate || '9999').localeCompare(String(b[1].dueDate || '9999')));
+    const q = norm(S.svq || ''), act = all.filter(([id, f]) => foyHit(id, f, q));
     const firms = [...new Set(S.sevkler.map((x) => x.firm).filter(Boolean))];
     return el('div', { style: 'display:grid;gap:14px' },
       el('div', {}, el('h1', {}, 'Sevkiyat'), el('p', { class: 'muted small' }, 'Kesimden ve dikimden fasona giden, fasondan gelen ürünler')),
+      all.length > 1 ? sevkSearch(act.length, all.length) : null,
       S.sample && S.imagesOk && canWrite() ? el('section', { class: 'panel', style: 'display:grid;gap:8px' },
         el('div', { class: 'row' }, el('span', { class: 'btn ghost file-btn' }, S.irs.busy ? 'İrsaliye okunuyor…' : 'İrsaliyeden doldur',
           el('input', { id: 'irs-photo', type: 'file', accept: 'image/*', 'aria-label': 'İrsaliye fotoğrafı', disabled: S.irs.busy || null, onchange: readIrsaliye }))),
@@ -2215,7 +2226,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         el('p', { class: 'small muted' }, PICK_HELP),
         S.irs.msg ? el('div', { class: 'status-line' + (S.irs.bad ? ' bad' : ' ok'), role: 'status' }, S.irs.msg) : null) : null,
       el('datalist', { id: 'dl-fason' }, firms.map((x) => el('option', { value: x }))),
-      act.length ? act.map(([id, f]) => fasonCard(id, f)) : el('div', { class: 'panel empty' }, el('p', {}, 'Açık föy yok.')));
+      act.length ? act.map(([id, f]) => fasonCard(id, f)) : all.length ? null : el('div', { class: 'panel empty' }, el('p', {}, 'Açık föy yok.')));
   }
   const IRS_PROMPT = `Bu fotoğraf bir tekstil firmasının sevk irsaliyesi. Kağıtta yazanı aktar, tahmin etme; okunamayan alan için null yaz.
 JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye adı, "irsaliyeNo": irsaliye/seri-sıra numarası, "partiNo": parti numarası (P.NO), "modelKodu": model kodu,
