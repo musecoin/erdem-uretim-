@@ -311,11 +311,11 @@ tr.void td { color: var(--muted) }
   const STATION_OF = { 'Kesimhane': 'kesim', 'Dikimhane': 'dikim' };
   const ownScreen = (r) => !!STATION_OF[r] || ['Depo', 'Planlama', 'Sevkiyat'].includes(r);
   // Sevkiyat records goods sent out to, and received back from, outside processes (fason).
-  const FASON = ['Atölye', 'Ütü-Paket', 'Baskı', 'Nakış', 'Biyeci', 'Yakacı', 'Yıkamacı', 'Patçı', 'Laminasyoncu'];
+  const FASON = ['Atölye', 'Ütü-Paket', 'Baskı', 'Nakış', 'Biyeci', 'Yakacı', 'Yıkamacı', 'Patçı', 'Laminasyoncu', 'Fleto'];
   // Türkçe ekler: -de (nerede), -e (nereye), -den (nereden)
-  const F_DE = { 'Atölye': 'Atölyede', 'Ütü-Paket': 'Ütü-Pakette', 'Baskı': 'Baskıda', 'Nakış': 'Nakışta', 'Biyeci': 'Biyecide', 'Yakacı': 'Yakacıda', 'Yıkamacı': 'Yıkamacıda', 'Patçı': 'Patçıda', 'Laminasyoncu': 'Laminasyoncuda' };
-  const F_E = { 'Atölye': 'atölyeye', 'Ütü-Paket': 'ütü-pakete', 'Baskı': 'baskıya', 'Nakış': 'nakışa', 'Biyeci': 'biyeciye', 'Yakacı': 'yakacıya', 'Yıkamacı': 'yıkamacıya', 'Patçı': 'patçıya', 'Laminasyoncu': 'laminasyoncuya' };
-  const F_DEN = { 'Atölye': 'atölyeden', 'Ütü-Paket': 'ütü-paketten', 'Baskı': 'baskıdan', 'Nakış': 'nakıştan', 'Biyeci': 'biyeciden', 'Yakacı': 'yakacıdan', 'Yıkamacı': 'yıkamacıdan', 'Patçı': 'patçıdan', 'Laminasyoncu': 'laminasyoncudan' };
+  const F_DE = { 'Atölye': 'Atölyede', 'Ütü-Paket': 'Ütü-Pakette', 'Baskı': 'Baskıda', 'Nakış': 'Nakışta', 'Biyeci': 'Biyecide', 'Yakacı': 'Yakacıda', 'Yıkamacı': 'Yıkamacıda', 'Patçı': 'Patçıda', 'Laminasyoncu': 'Laminasyoncuda', 'Fleto': 'Fletoda' };
+  const F_E = { 'Atölye': 'atölyeye', 'Ütü-Paket': 'ütü-pakete', 'Baskı': 'baskıya', 'Nakış': 'nakışa', 'Biyeci': 'biyeciye', 'Yakacı': 'yakacıya', 'Yıkamacı': 'yıkamacıya', 'Patçı': 'patçıya', 'Laminasyoncu': 'laminasyoncuya', 'Fleto': 'fletoya' };
+  const F_DEN = { 'Atölye': 'atölyeden', 'Ütü-Paket': 'ütü-paketten', 'Baskı': 'baskıdan', 'Nakış': 'nakıştan', 'Biyeci': 'biyeciden', 'Yakacı': 'yakacıdan', 'Yıkamacı': 'yıkamacıdan', 'Patçı': 'patçıdan', 'Laminasyoncu': 'laminasyoncudan', 'Fleto': 'fletodan' };
   const FASON_FROM = { kesim: 'Kesimden', dikim: 'Dikimden' };
   // Planlama orders accessories and iron/pack materials per föy; Depo's receipts close them.
   const AKSESUAR = ['Fermuar', 'Düğme', 'Jelatin', 'Etiket', 'Ekstrafor', 'Tela', 'Biye'];
