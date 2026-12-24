@@ -863,7 +863,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       else if (S.error) body = el('div', { class: 'panel empty' }, el('h2', {}, 'Kayıtlara ulaşılamıyor'), el('p', {}, S.error));
       else if (picking()) body = S.canEdit ? viewRolePicker() : viewNoRole();
       else if (S.role === 'Dikimhane') { const [k, t] = subTabs('sub-dikim', [['dikim', 'Dikim'], ['utupaket', 'Ütü-Paket']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Dikimhane'), t, viewStation(k)); }
-      else if (S.role === 'Kesimhane') { const [k, t] = subTabs('sub-kesim', [['kesim', 'Kesim'], ['kumas', 'Kumaş deposu']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Kesimhane'), t, k === 'kumas' ? viewDepo('kumas') : viewStation('kesim')); }
+      else if (S.role === 'Kesimhane') { const [k, t] = subTabs('sub-kesim', [['kesim', 'Kesim'], ['ek', 'Ek kesim'], ['kumas', 'Kumaş deposu']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Kesimhane'), t, k === 'kumas' ? viewDepo('kumas') : k === 'ek' ? viewEkKesim() : viewStation('kesim')); }
       else if (STATION_OF[S.role]) body = viewStation(STATION_OF[S.role]);
       else if (S.role === 'Depo') { const [k, t] = subTabs('sub-depo', [['malzeme', 'Malzeme stoku'], ['depo', 'Bitmiş ürün']]); body = el('div', { style: 'display:grid;gap:14px' }, t, k === 'depo' ? viewStation('depo') : viewDepo('malzeme')); }
       else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Sevkiyat'), cutWaiting(), t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
@@ -899,7 +899,8 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     for (const [id, d] of S.kesimOnay) if (notMine(d)) push(['Kesimhane'], 'onay', id, d.at, '', 0, () => 'kesime gönderildi');
     for (const m of liveRecs(S.hareketler).filter(notMine)) {
       const n = (Number(m.good) || 0) + (Number(m.defect) || 0);
-      if (m.stage === 'kesim') { push(['Sevkiyat'], 'kesim', m.foyId, m.at, '', n, (e) => `${fmt(e.qty)} adet kesildi${e.colors.size > 1 ? ` (${e.colors.size} renk)` : e.colors.size ? ' · ' + [...e.colors][0] : ''}`);
+      if (m.stage === 'kesim' && m.ek) push(['Sevkiyat', 'Planlama'], 'ek', m.foyId, m.at, m.color, n, (e) => `ek kesim: ${fmt(e.qty)} adet${m.color ? ' · ' + m.color : ''}`);
+      else if (m.stage === 'kesim') { push(['Sevkiyat'], 'kesim', m.foyId, m.at, '', n, (e) => `${fmt(e.qty)} adet kesildi${e.colors.size > 1 ? ` (${e.colors.size} renk)` : e.colors.size ? ' · ' + [...e.colors][0] : ''}`);
         const e = map.get(`kesim|${m.foyId}|${String(m.at).slice(0, 10)}|`); if (e) { e.colors = e.colors || new Set(); if (m.color) e.colors.add(m.color); } }
       else if (m.stage === 'depo') push(['Sevkiyat'], 'depo', m.foyId, m.at, '', n, (e) => `${fmt(e.qty)} adet bitmiş ürün depoya girdi`);
       else if (m.stage === 'sevk') push(['Planlama'], 'sevk', m.foyId, m.at, '', n, (e) => `${fmt(e.qty)} adet müşteriye sevk edildi`);
@@ -2083,7 +2084,62 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   /** Two-way switch inside one role's screen (e.g. Dikim / Ütü-Paket). Returns [current key, element]. */
   function subTabs(key, opts) {
     const cur = opts.some(([k]) => k === S.drafts[key]) ? S.drafts[key] : opts[0][0];
-    return [cur, el('div', { class: 'tabs-2', role: 'group', 'aria-label': 'Bölüm' }, opts.map(([k, t]) => el('button', { type: 'button', id: key + '-' + k, 'aria-pressed': String(k === cur), onclick: () => { S.drafts[key] = k; render(); } }, t)))];
+    return [cur, el('div', { class: 'tabs-2', role: 'group', 'aria-label': 'Bölüm', style: opts.length > 2 ? `grid-template-columns:repeat(${opts.length},minmax(0,1fr))` : null }, opts.map(([k, t]) => el('button', { type: 'button', id: key + '-' + k, 'aria-pressed': String(k === cur), onclick: () => { S.drafts[key] = k; render(); } }, t)))];
+  }
+  // ---- Ek kesim: kesimi bitmiş/kapatılmış ama tamamlanmamış föylere sonradan kesim (geç gelen renk, ek adet)
+  function ekKesimFoys() {
+    return activeFoys().filter(([id]) => pipeline(id).current !== 'Tamamlandı' && movesOf(id).some((m) => stageOf(m) === 'kesim'))
+      .filter(([id]) => { if ((S.kesimOnay.get(id) || {}).kesimBitti) return true; const tt = cutTotals(id, stationRows(id, 'kesim').rows); return !tt.length || tt.every((t) => t.done >= t.plan); })
+      .sort((a, b) => String(b[1].partyNo || '').localeCompare(String(a[1].partyNo || ''), 'tr', { numeric: true }));
+  }
+  function viewEkKesim() {
+    if (loading() && !S.foyler.size) return waitBox();
+    const all = ekKesimFoys(), q = norm(S.svq || ''), list = all.filter(([id, f]) => foyHit(id, f, q));
+    return el('div', { style: 'display:grid;gap:14px' },
+      el('div', {}, el('h1', {}, 'Ek kesim'), el('p', { class: 'muted small' }, 'Kesimi bitmiş föylere sonradan kesilen renk veya adet. Kayıt normal kesim gibi sayılır, Sevkiyat\'a "kesimden çıktı" olarak düşer.'), msgLine('ek')),
+      all.length > 1 || q ? sevkSearch(list.length, all.length) : null,
+      list.length ? list.map(([id, f]) => ekCard(id, f)) : all.length ? null : el('div', { class: 'panel empty' }, el('p', {}, 'Kesimi bitmiş, açık föy yok. Kesimi süren föyler "Kesim" sekmesindedir.')));
+  }
+  function ekCard(id, f) {
+    const px = 'ek-' + id, d = S.drafts, tt = cutTotals(id, stationRows(id, 'kesim').rows);
+    const ekMoves = liveRecs(S.hareketler).filter((m) => m.foyId === id && m.stage === 'kesim' && m.ek);
+    const colors = [...new Set([...tt.map((t) => t.color), ...foyColors(id)].filter(Boolean))];
+    const csel = [...colors, 'Diğer renk'].includes(d[px + '-col']) ? d[px + '-col'] : (tt.find((t) => t.done < t.plan) || {}).color || colors[0] || 'Diğer renk';
+    const sizes = sizesOf(id);
+    const sel = (key, opts, cur) => el('select', { id: key, onchange: (e) => { d[key] = e.target.value; render(); } }, opts.map(([v, t]) => el('option', { value: v, selected: v === cur }, t)));
+    return el('section', { class: 'panel st-card', id: 'ekc-' + id, 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
+      el('div', { class: 'st-head sh' }, sheetBlock(id, f), foyThumb(f),
+        el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')),
+          el('div', { class: 'small muted' }, (S.kesimOnay.get(id) || {}).kesimBitti ? 'Kesim "eksik kesildi" ile kapatılmış' : 'Bütün renkler kesilmiş'))),
+      tt.length ? el('div', { class: 'scroll' }, el('table', { class: 'qt' }, el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), el('th', { class: 'n' }, 'İstenen'), el('th', { class: 'n' }, 'Kesilen'), el('th', { class: 'n' }, 'Eksik'))),
+        el('tbody', {}, tt.map((t) => el('tr', {}, el('td', {}, t.color || 'Renksiz'), el('td', { class: 'n' }, fmt(t.plan)), el('td', { class: 'n' }, fmt(t.done)),
+          el('td', { class: 'n' + (t.plan > t.done ? ' wrn' : ' ok') }, t.plan > t.done ? fmt(t.plan - t.done) : '✓')))))) : null,
+      ekMoves.length ? el('p', { class: 'small muted', style: 'margin:0' }, 'Önceki ek kesimler: ', ekMoves.sort((a, b) => String(a.at).localeCompare(String(b.at))).map((m) => `${new Date(m.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} ${fmt(m.good)} ${m.color || ''}`.trim()).join(' · ')) : null,
+      canWrite() ? el('div', { class: 'form' },
+        field('Renk', sel(px + '-col', [...colors.map((c) => [c, c]), ['Diğer renk', 'Diğer renk (yaz)']], csel)),
+        csel === 'Diğer renk' ? field('Renk adı', draftInput(px + '-colx', { placeholder: 'örn. Ekru', maxlength: '40' })) : null,
+        sizes.length ? field('Beden (isteğe bağlı)', sel(px + '-size', [['', 'Bedensiz'], ...sizes.map((z) => [z, z])], sizes.includes(d[px + '-size']) ? d[px + '-size'] : '')) : null,
+        field('Ek kesilen adet', draftInput(px + '-q', { inputmode: 'numeric', placeholder: '0' })),
+        el('div', { class: 'field', style: 'align-self:end' }, el('button', { class: 'btn', id: px + '-save', disabled: S.saving, onclick: () => saveEk(id, csel) }, 'Ek kesimi kaydet'))) : null);
+  }
+  async function saveEk(id, csel) {
+    const px = 'ek-' + id, d = S.drafts;
+    const color = csel === 'Diğer renk' ? String(d[px + '-colx'] || '').trim().slice(0, 40) : csel;
+    if (!color) return setMsg('ek', 'Renk adını yazın.', true);
+    const pq = parseQty(d[px + '-q']); if (pq.error) return setMsg('ek', `Adet ${pq.error}.`, true);
+    const qty = pq.value; if (!Number.isInteger(qty) || qty <= 0) return setMsg('ek', 'Adet 0\'dan büyük tam sayı olmalı.', true);
+    const size = d[px + '-size'] || null;
+    if (S.saving) return; S.saving = true; render();
+    const mid = S.pendingMoveId || (S.pendingMoveId = rid());
+    try {
+      await withFoyLock(id, async () => {
+        const fresh = await freshMoves(id);
+        if (!fresh.some((m) => m.id === mid)) await S.db.collection('hareketler').doc(mid).set({ foyId: id, stage: 'kesim', ek: true, color, size, lot: null, good: qty, defect: 0, note: 'Ek kesim', at: nowIso(), role: roleName(), uid: S.uid || null });
+        await logHistory(id, 'hareket', `Ek kesim: ${fmt(qty)} adet · ${color}${size ? ' · ' + size : ''}`);
+      });
+      S.pendingMoveId = null; delete d[px + '-q']; S.saving = false;
+      setMsg('ek', `${foyTitle(S.foyler.get(id) || {})} · ${S.foyler.get(id)?.modelCode || ''}: ek kesim ${fmt(qty)} adet ${color} kaydedildi.`);
+    } catch (e) { S.saving = false; setMsg('ek', writeErr(e), true); }
   }
   function viewStation(stageKey) {
     const label = stageKey === 'kesim' ? 'Kesimhane' : stageLabel(stageKey);
