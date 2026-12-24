@@ -858,7 +858,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       else if (S.role === 'Sevkiyat') { const [k, t] = subTabs('sub-sevk', [['fason', 'Fason giden-gelen'], ['sevk', 'Müşteriye sevk']]); body = el('div', { style: 'display:grid;gap:14px' }, myIssues('Sevkiyat'), t, k === 'sevk' ? viewStation('sevk') : viewSevkiyat()); }
       else if (S.role === 'Planlama') body = route === 'yeni' ? el('div', { style: 'display:grid;gap:12px' }, el('a', { href: '#panel', class: 'small' }, '← Planlama'), viewNew()) : route === 'foy' ? viewFoy(m[1]) : (() => {
         const [k, t] = subTabs('sub-plan', [['plan', 'Planlama'], ['stok', 'Stok & Depo']]);
-        if (k !== 'stok') return el('div', { style: 'display:grid;gap:14px' }, myIssues('Planlama'), t, viewPlanlama());
+        if (k !== 'stok') return el('div', { style: 'display:grid;gap:14px' }, myIssues('Planlama', ['Depo']), t, viewPlanlama());
         S.ro = true; // Planlama stok ve depoyu sadece görür
         try { return el('div', { style: 'display:grid;gap:14px' }, t, el('p', { class: 'notice', role: 'note', style: 'margin:0' }, 'Sadece görüntüleme. Kumaş girişi Kesimhane\'den, malzeme ve bitmiş ürün girişi Depo\'dan yapılır.'),
           viewDepo('all'), viewStation('depo')); } finally { S.ro = false; } })();
@@ -1025,15 +1025,21 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       fixes ? el('div', { class: 'small muted' }, `Bugün ${fmt(fixes)} kayıt iptal edilerek düzeltildi (yukarıdaki sayılara katılmadı).`) : null);
   }
   // Görevin kendi ekranında: Yönetim'in "kim düzeltecek" listesinden sadece bu göreve düşenler
-  function myIssues(role) {
+  function myIssues(role, also = []) {
     if (loading() && !S.foyler.size) return null;
-    const items = allMisses().filter((c) => c.level !== 'info' && c.who === role);
-    if (!items.length) return el('div', { class: 'issue-sum ok', id: 'my-issues' }, el('b', {}, 'Size düşen açık konu yok'));
+    const open_ = allMisses().filter((c) => c.level !== 'info');
+    const items = open_.filter((c) => c.who === role), extra = open_.filter((c) => also.includes(c.who));
+    const list = (xs) => el('ul', { class: 'issues', style: 'margin-top:8px' }, xs.map((i) => el('li', { class: i.level }, el('span', { class: 'pill ' + (i.level === 'error' ? 'err' : 'go') }, LEVEL_TR[i.level]), ' ',
+      S.foyler.has(i.foyId) ? el('a', { href: '#foy-' + i.foyId }, i.foyTitle) : el('b', {}, i.foyTitle), ' · ', i.text)));
+    const exBlock = extra.length ? (() => { const k = 'mi-ex', op = S.drafts[k] ?? false;
+      return el('details', { id: 'my-issues-ex', style: 'margin-top:8px', open: op || null, ontoggle: (e) => { S.drafts[k] = e.target.open; } },
+        el('summary', { style: 'cursor:pointer' }, el('b', {}, `Stok & Depo uyarıları (${extra.length})`), el('span', { class: 'small muted' }, ' · bilgi için, Depo düzeltir')), list(extra)); })() : null;
+    if (!items.length) return el('div', { class: 'issue-sum ' + (extra.length ? 'bad' : 'ok'), id: 'my-issues' }, el('b', { style: 'color:var(--ok)' }, 'Size düşen açık konu yok'), exBlock);
     const errs = items.filter((c) => c.level === 'error').length, k = 'mi-open', open = S.drafts[k] ?? errs > 0;
-    return el('details', { class: 'issue-sum bad', id: 'my-issues', open: open || null, ontoggle: (e) => { S.drafts[k] = e.target.open; } },
-      el('summary', { style: 'cursor:pointer' }, el('b', {}, `Size düşen ${items.length} açık konu`), errs ? ` · ${errs} hata` : '', el('span', { class: 'small muted' }, ' (Yönetim de görür)')),
-      el('ul', { class: 'issues', style: 'margin-top:8px' }, items.map((i) => el('li', { class: i.level }, el('span', { class: 'pill ' + (i.level === 'error' ? 'err' : 'go') }, LEVEL_TR[i.level]), ' ',
-        S.foyler.has(i.foyId) ? el('a', { href: '#foy-' + i.foyId }, i.foyTitle) : el('b', {}, i.foyTitle), ' · ', i.text))));
+    return el('div', { class: 'issue-sum bad', id: 'my-issues' },
+      el('details', { open: open || null, ontoggle: (e) => { S.drafts[k] = e.target.open; } },
+        el('summary', { style: 'cursor:pointer' }, el('b', {}, `Size düşen ${items.length} açık konu`), errs ? ` · ${errs} hata` : '', el('span', { class: 'small muted' }, ' (Yönetim de görür)')), list(items)),
+      exBlock);
   }
   function viewMisses() {
     if (loading() && !S.foyler.size) return waitBox();
