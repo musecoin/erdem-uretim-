@@ -44,6 +44,14 @@ button { cursor: pointer }
 .role-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--chip); padding: 0 14px; font-size: .9rem; font-weight: 600 }
 .role-btn svg { width: 18px; height: 18px }
 .role-btn[hidden] { display: none }
+.bell { padding: 0 12px; position: relative }
+.bell .n { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 999px; background: var(--stamp); color: #fff; font: 700 .72rem/20px var(--body); text-align: center; padding: 0 5px }
+.bell[aria-expanded="true"] { border-color: var(--accent) }
+@media (max-width: 440px) { .bar-in { column-gap: 8px } .brand { gap: 7px } .brand b { font-size: .98rem } .brand small { letter-spacing: .1em } .brand svg { width: 32px; height: 23px } .role-btn { padding: 0 10px; gap: 6px } .role-btn:not(.bell) svg { display: none } .bell { padding: 0 9px } }
+.bell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.bell-list li { border-radius: 8px; padding: 8px 12px; font-size: .9rem; background: var(--chip); display: grid; gap: 2px }
+.bell-list li.new { border-left: 3px solid var(--accent) }
+.bell-list .t { font-size: .75rem; color: var(--muted) }
 .role-btn:disabled { cursor: default; opacity: 1 }
 main.home { padding-block: 16px }
 .welcome { min-height: calc(100dvh - var(--bar-h, 62px) - 32px - env(safe-area-inset-bottom, 0px)); display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px }
@@ -251,6 +259,7 @@ tr.void td { color: var(--muted) }
 <body>
 <header class="bar"><div class="bar-in gut">
   <button type="button" class="brand" id="brand" aria-label="Ana sayfa"><svg viewBox="0 0 40 28" aria-hidden="true"><g fill="#eaf0fa"><path d="M9 2h28l-2 5H7z"/><path d="M6 11h24l-2 5H4z"/><path d="M3 20h28l-2 5H1z"/></g></svg><span><b>ERDEM TEKSTİL</b><small>Üretim paneli</small></span></button>
+  <button type="button" id="bell" class="role-btn bell" hidden></button>
   <button type="button" id="role-btn" class="role-btn" hidden></button>
   <nav class="tabs" id="tabs" aria-label="Bölümler"></nav>
 </div></header>
@@ -726,6 +735,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       document.getElementById('brand').addEventListener('click', () => { if (S.uid && S.canEdit) { S.pickRole = true; render(); } else go('panel'); });
     }
     btn.hidden = !S.uid || !canWrite() || picking();
+    renderBell(btn.hidden);
     btn.disabled = !S.canEdit; btn.title = S.canEdit ? '' : 'Rolünüzü Yönetim atar';
     btn.replaceChildren(svg(ICON.user), S.role ? roleLabel(S.role) : 'Rol seçin');
     btn.setAttribute('aria-label', S.role ? `Rol: ${roleLabel(S.role)}${S.canEdit ? ' — değiştir' : ''}` : 'Rol seçin');
@@ -865,9 +875,69 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       else if (route === 'foy') body = viewFoy(m[1]);
       else body = { panel: viewMisses, foyler: viewList, yeni: viewNew, uretim: viewUretim, uyarilar: viewMisses, ozet: viewOzet, roller: viewRoles }[route]();
       view.classList.toggle('home', picking());
-      view.replaceChildren(...[banner, ro, body].filter(Boolean));
+      const bellP = S.bellOpen && S.role && !picking() && !S.needLogin ? bellPanel() : null;
+      view.replaceChildren(...[banner, ro, bellP, body].filter(Boolean));
       const bar = document.querySelector('.bar'); if (bar) document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
     });
+  }
+  // ================================================================ Zil: göreve göre son olaylar (mevcut kayıtlardan; okundu bilgisi bu cihazda)
+  const BELL_DAYS = 7;
+  const bellKey = () => 'erdem-bell-' + (S.uid || 'x');
+  function bellSeen() { try { const v = localStorage.getItem(bellKey()); if (v) return v; } catch {} return new Date(Date.now() - 864e5).toISOString(); }
+  function bellMark() { try { localStorage.setItem(bellKey(), nowIso()); } catch {} S.bellSeenMem = nowIso(); }
+  function bellEvents(role) {
+    if (!role) return [];
+    const since = new Date(Date.now() - BELL_DAYS * 864e5).toISOString(), Y = role === 'Yönetim';
+    const map = new Map();
+    const push = (roles, type, foyId, at, sub, qty, mk) => {
+      if (!(Y || roles.includes(role)) || !at || at < since || !S.foyler.has(foyId)) return;
+      const k = `${type}|${foyId}|${String(at).slice(0, 10)}|${sub || ''}`; const e = map.get(k) || { key: k, foyId, at, qty: 0, mk };
+      e.qty += Number(qty) || 0; if (at > e.at) e.at = at; map.set(k, e);
+    };
+    const notMine = (x) => !S.uid || x.uid !== S.uid;
+    for (const [id, d] of S.kesimOnay) if (notMine(d)) push(['Kesimhane'], 'onay', id, d.at, '', 0, () => 'kesime gönderildi');
+    for (const m of liveRecs(S.hareketler).filter(notMine)) {
+      const n = (Number(m.good) || 0) + (Number(m.defect) || 0);
+      if (m.stage === 'kesim') push(['Sevkiyat'], 'kesim', m.foyId, m.at, m.color, n, (e) => `${fmt(e.qty)} adet kesildi${m.color ? ' · ' + m.color : ''}`);
+      else if (m.stage === 'depo') push(['Sevkiyat'], 'depo', m.foyId, m.at, '', n, (e) => `${fmt(e.qty)} adet bitmiş ürün depoya girdi`);
+      else if (m.stage === 'sevk') push(['Planlama'], 'sevk', m.foyId, m.at, '', n, (e) => `${fmt(e.qty)} adet müşteriye sevk edildi`);
+    }
+    for (const r of liveRecs(S.sevkler).filter(notMine)) {
+      const n = (Number(r.qty) || 0) + (Number(r.defect) || 0), pr = r.process || 'Fason';
+      if (r.dir === 'gonder') push(pr === 'Atölye' || pr === 'Ütü-Paket' ? ['Dikimhane'] : [], 'fg', r.foyId, r.at, pr, n, (e) => `${fmt(e.qty)} adet ${F_E[pr] || pr.toLocaleLowerCase('tr-TR') + "'e"} gönderildi`);
+      else push(pr === 'Ütü-Paket' ? ['Depo'] : [], 'fa', r.foyId, r.at, pr, n, (e) => `${fmt(e.qty)} adet ${F_DEN[pr] || pr.toLocaleLowerCase('tr-TR') + "'den"} geldi`);
+    }
+    for (const o of liveRecs(S.malzSip).filter(notMine)) {
+      const kum = orderGroup(o.foyId, o) === 'Kumaş';
+      push([kum ? 'Kesimhane' : 'Depo'], 'ms', o.foyId, o.at, o.material, o.qty, (e) => `${o.material} siparişi verildi · ${fmt(e.qty)} ${o.unit || ''}`.trim());
+    }
+    for (const x of liveRecs(S.stok).filter(notMine)) if (x.type === 'Giriş')
+      push(['Planlama'], 'sg', x.foyId, x.at, x.material + '|' + x.unit, x.qty, (e) => `${x.material} geldi · ${fmt(e.qty)} ${x.unit || ''}`.trim());
+    return [...map.values()].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 40)
+      .map((e) => ({ ...e, text: e.mk(e), title: foyTitle(S.foyler.get(e.foyId) || {}) + ((S.foyler.get(e.foyId) || {}).modelCode ? ' · ' + S.foyler.get(e.foyId).modelCode : '') }));
+  }
+  const bellWhen = (iso) => { const d = new Date(iso), t = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+    return days <= 0 ? `bugün ${t}` : days === 1 ? `dün ${t}` : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' ' + t; };
+  function renderBell(hide) {
+    const b = document.getElementById('bell'); if (!b) return;
+    if (!b.dataset.ready) { b.dataset.ready = '1'; b.addEventListener('click', () => { if (S.bellOpen) { bellMark(); S.bellOpen = false; } else { S.bellSeenAt = bellSeen(); S.bellOpen = true; } render(); if (S.bellOpen) scrollTo({ top: 0, behavior: 'smooth' }); }); }
+    b.hidden = hide || !S.role || loading();
+    if (b.hidden) return;
+    const seen = S.bellOpen ? S.bellSeenAt : bellSeen(); const n = S.bellOpen ? 0 : bellEvents(S.role).filter((e) => e.at > seen).length;
+    b.setAttribute('aria-expanded', String(!!S.bellOpen)); b.setAttribute('aria-label', n ? `Bildirimler: ${n} yeni` : 'Bildirimler');
+    b.replaceChildren(...[svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'), n ? el('span', { class: 'n' }, n > 99 ? '99+' : String(n)) : null].filter(Boolean));
+  }
+  function bellPanel() {
+    const ev = bellEvents(S.role), seen = S.bellSeenAt || bellSeen(), fresh = ev.filter((e) => e.at > seen).length;
+    return el('section', { class: 'panel', id: 'bell-panel', 'aria-label': 'Bildirimler', style: 'display:grid;gap:10px' },
+      el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' },
+        el('h2', { style: 'margin:0' }, fresh ? `${fresh} yeni bildirim` : 'Yeni bildirim yok'),
+        el('button', { class: 'btn ghost', id: 'bell-ok', style: 'min-height:36px', onclick: () => { bellMark(); S.bellOpen = false; render(); } }, 'Tamam, kapat')),
+      ev.length ? el('ul', { class: 'bell-list' }, ev.map((e) => el('li', { class: e.at > seen ? 'new' : '' },
+        el('span', {}, el('a', { href: '#foy-' + e.foyId, onclick: () => { bellMark(); S.bellOpen = false; } }, e.title), ' · ', e.text),
+        el('span', { class: 't' }, bellWhen(e.at) + (e.at > seen ? ' · yeni' : '')))))
+        : el('p', { class: 'muted small', style: 'margin:0' }, `Son ${BELL_DAYS} günde size ait bir olay yok.`),
+      el('p', { class: 'small muted', style: 'margin:0' }, 'Kendi girdiğiniz kayıtlar ve iptal edilenler burada görünmez. Uygulama açıkken liste kendiliğinden yenilenir.'));
   }
   const loading = () => !Object.values(S.loaded).every(Boolean);
   const waitBox = () => el('div', { class: 'panel empty' }, el('p', {}, S.slow ? 'Kayıtlara henüz ulaşılamadı. Sayfa açık kalırsa bağlantı gelince kendiliğinden yüklenir.' : 'Kayıtlar yükleniyor…'));
