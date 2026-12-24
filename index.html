@@ -898,9 +898,17 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     for (const [id, d] of S.kesimOnay) if (notMine(d)) push(['Kesimhane'], 'onay', id, d.at, '', 0, () => 'kesime gönderildi');
     for (const m of liveRecs(S.hareketler).filter(notMine)) {
       const n = (Number(m.good) || 0) + (Number(m.defect) || 0);
-      if (m.stage === 'kesim') push(['Sevkiyat'], 'kesim', m.foyId, m.at, m.color, n, (e) => `${fmt(e.qty)} adet kesildi${m.color ? ' · ' + m.color : ''}`);
+      if (m.stage === 'kesim') { push(['Sevkiyat'], 'kesim', m.foyId, m.at, '', n, (e) => `${fmt(e.qty)} adet kesildi${e.colors.size > 1 ? ` (${e.colors.size} renk)` : e.colors.size ? ' · ' + [...e.colors][0] : ''}`);
+        const e = map.get(`kesim|${m.foyId}|${String(m.at).slice(0, 10)}|`); if (e) { e.colors = e.colors || new Set(); if (m.color) e.colors.add(m.color); } }
       else if (m.stage === 'depo') push(['Sevkiyat'], 'depo', m.foyId, m.at, '', n, (e) => `${fmt(e.qty)} adet bitmiş ürün depoya girdi`);
       else if (m.stage === 'sevk') push(['Planlama'], 'sevk', m.foyId, m.at, '', n, (e) => `${fmt(e.qty)} adet müşteriye sevk edildi`);
+    }
+    // kesim bitti: bütün renkler kesildi (son kesim kaydının saati) ya da "eksik kesildi" ile bitirildi
+    for (const [id, d] of S.kesimOnay) {
+      const ks = liveRecs(S.hareketler).filter((x) => x.foyId === id && x.stage === 'kesim'); if (!ks.length && !d.kesimBitti) continue;
+      let at = d.kesimBitti || null;
+      if (!at) { const tt = cutTotals(id, stationRows(id, 'kesim').rows); if (tt.length && tt.every((t) => t.done >= t.plan)) at = ks.reduce((a, x) => (String(x.at) > a ? String(x.at) : a), ''); }
+      if (at) push(['Sevkiyat'], 'bitti', id, at, '', 0, () => (d.kesimBitti ? 'kesim bitti (eksik kesildi), mal hazır' : 'kesim bitti, mal hazır'));
     }
     for (const r of liveRecs(S.sevkler).filter(notMine)) {
       const n = (Number(r.qty) || 0) + (Number(r.defect) || 0), pr = r.process || 'Fason';
@@ -914,7 +922,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     for (const x of liveRecs(S.stok).filter(notMine)) if (x.type === 'Giriş')
       push(['Planlama'], 'sg', x.foyId, x.at, x.material + '|' + x.unit, x.qty, (e) => `${x.material} geldi · ${fmt(e.qty)} ${x.unit || ''}`.trim());
     return [...map.values()].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 40)
-      .map((e) => ({ ...e, text: e.mk(e), title: foyTitle(S.foyler.get(e.foyId) || {}) + ((S.foyler.get(e.foyId) || {}).modelCode ? ' · ' + S.foyler.get(e.foyId).modelCode : '') }));
+      .map((e) => ({ ...e, colors: e.colors || new Set(), text: e.mk({ ...e, colors: e.colors || new Set() }), title: foyTitle(S.foyler.get(e.foyId) || {}) + ((S.foyler.get(e.foyId) || {}).modelCode ? ' · ' + S.foyler.get(e.foyId).modelCode : '') }));
   }
   const bellWhen = (iso) => { const d = new Date(iso), t = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
     return days <= 0 ? `bugün ${t}` : days === 1 ? `dün ${t}` : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' ' + t; };
