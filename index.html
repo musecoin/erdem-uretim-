@@ -459,7 +459,9 @@ tr.void td { color: var(--muted) }
       const goodRaw = sum(ms, (m) => m.good) + sum(done, (x) => x.qty) + tamir;
       const good = goodRaw - sideBad;
       const defect = sum(ms, (m) => m.defect) + sum(done, (x) => x.defect) + sideBad - tamir;
-      const fasonda = sum(sent, (x) => x.qty) - sum(done, (x) => x.qty) - sum(done, (x) => x.defect);
+      // src:'fason' = Dikimhane'nin, fasonda (Atölye/Ütü-Paket) görünen mala girdiği adet: fasondan dönmüş sayılır
+      const msF = ms.filter((m) => m.src === 'fason');
+      const fasonda = sum(sent, (x) => x.qty) - sum(done, (x) => x.qty) - sum(done, (x) => x.defect) - sum(msF, (m) => (Number(m.good) || 0) + (Number(m.defect) || 0));
       const free = !prev && !kesimPlan;
       // kesim: föydeki adetten fazla kesilebilir; fazlası da sonraki aşamalara gelen sayılır
       const input = prev ? prev.good : kesimPlan ? Math.max(secTotal(kesimPlan), sum(ms, (m) => Number(m.good) || 0) + sum(ms, (m) => Number(m.defect) || 0)) : sum(ms, (m) => m.good) + sum(ms, (m) => m.defect);
@@ -484,7 +486,7 @@ tr.void td { color: var(--muted) }
       const nx = out[i + 1];
       const sentOut = sum(fz.filter((x) => x.dir === 'gonder' && x.from === st.key), (x) => x.qty);
       const sideBack = sum(fz.filter((x) => x.dir === 'al' && x.from === st.key && !completes(x)), (x) => x.qty);
-      const nextInhouse = nx ? sum(moves.filter((m) => stageOf(m) === nx.key), (m) => (Number(m.good) || 0) + (Number(m.defect) || 0)) : 0;
+      const nextInhouse = nx ? sum(moves.filter((m) => stageOf(m) === nx.key && m.src !== 'fason'), (m) => (Number(m.good) || 0) + (Number(m.defect) || 0)) : 0;
       st.home = st.goodRaw - nextInhouse - sentOut + sideBack;
     });
     const shipped = out[out.length - 1].good;
@@ -523,7 +525,7 @@ tr.void td { color: var(--muted) }
     if (worse.length) return `İptal edilemez: sonraki aşama bu adetleri kullanmış (${worse.map(([, v]) => v.text).join('; ')}). Önce sonraki aşamanın kaydını iptal edin.`;
     return null;
   }
-  const reversalOf = (m) => ({ foyId: m.foyId, stage: m.stage, color: m.color || null, size: m.size || null, lot: m.lot || null, good: -(Number(m.good) || 0), defect: -(Number(m.defect) || 0), reverses: m.id });
+  const reversalOf = (m) => ({ foyId: m.foyId, stage: m.stage, color: m.color || null, size: m.size || null, lot: m.lot || null, good: -(Number(m.good) || 0), defect: -(Number(m.defect) || 0), ...(m.src ? { src: m.src } : {}), reverses: m.id });
 
   /** Validate a new production movement before it is written; returns error text or null. */
   function validateMove(id, stageKey, color, good, defect, movesOverride) {
@@ -536,7 +538,8 @@ tr.void td { color: var(--muted) }
     if (!st.input) return `${st.label} aşamasına henüz adet gelmedi; önce önceki aşamayı kaydedin.`;
     if (st.good + st.defect + good + defect > st.input) return `${st.label}: bu aşamaya gelen ${fmt(st.input)} adet; kayıtlı ${fmt(st.good + st.defect)} ile bu kayıt toplamı ${fmt(st.good + st.defect + good + defect)} olur. Kalan en fazla ${fmt(st.remaining)}.`;
     const i = p.stages.indexOf(st); const pv = i > 0 ? p.stages[i - 1] : null;
-    if (pv && good + defect > pv.home) return `${st.label}: elde ${fmt(Math.max(0, pv.home))} adet var${st.fasonda > 0 ? ` (${fmt(st.fasonda)} adet fasonda)` : ''}; ${fmt(good + defect)} kaydedilemez.`;
+    const fz = st.fason ? Math.max(0, st.fasonda) : 0; // fasonda görünen mal da girilebilir (bkz. splitMove)
+    if (pv && good + defect > Math.max(0, pv.home) + fz) return `${st.label}: elde ${fmt(Math.max(0, pv.home))} adet var${fz > 0 ? `, ${F_DE[st.fason] || st.fason} ${fmt(fz)} adet` : st.fasonda > 0 ? ` (${fmt(st.fasonda)} adet fasonda)` : ''}; ${fmt(good + defect)} kaydedilemez.`;
     if (color && st.colorKnown) {
       const c = st.colors.get(norm(color));
       if (!c) return `${color} rengi bu föyde yok.`;
@@ -545,6 +548,14 @@ tr.void td { color: var(--muted) }
     return null;
   }
 
+  /** Önce eldeki mal, kalanı fasonda (Atölye/Ütü-Paket) görünen maldan: [{good, defect, src}] — 1 veya 2 kayıt. */
+  function splitMove(id, stageKey, good, defect, movesOverride) {
+    const p = pipeline(id, movesOverride); const st = p.stages.find((s) => s.key === stageKey); const i = p.stages.indexOf(st); const pv = i > 0 ? p.stages[i - 1] : null;
+    if (!st || !st.fason || !pv) return [{ good, defect, src: null }];
+    const homeQ = Math.min(good + defect, Math.max(0, pv.home)); if (homeQ === good + defect) return [{ good, defect, src: null }];
+    const hg = Math.min(good, homeQ), hd = homeQ - hg;
+    return [{ good: hg, defect: hd, src: null }, { good: good - hg, defect: defect - hd, src: 'fason' }].filter((x) => x.good + x.defect > 0);
+  }
   // How long something may wait before it is flagged (days).
   const WAIT = { fason: 5, idle: 3, malzeme: 7, kesim: 2 };
   const CAT = { adet: 'Eksik veya kayıp adet', hatali: 'Hatalı ürün', malzeme: 'Malzeme', bekleyen: 'Bekleyen iş', foy: 'Föy bilgisi' };
@@ -2190,7 +2201,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
           : el('span', { class: 'ph', 'aria-hidden': 'true' }, f.modelImageUrl || f.sheetImageUrl ? '…' : 'MODEL'),
         el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')), f.modelName ? el('div', { class: 'small muted' }, f.modelName) : null,
           !kesim ? (() => { const p = pipeline(id); const i = p.stages.findIndex((x) => x.key === stageKey); const st = p.stages[i]; const pv = p.stages[i - 1];
-            return el('div', { class: 'small muted' }, `Elde ${fmt(Math.max(0, pv.home))}${st.fasonda > 0 ? ` · fasonda ${fmt(st.fasonda)}` : ''}`); })() : null)),
+            return el('div', { class: 'small muted' }, `Elde ${fmt(Math.max(0, pv.home))}${st.fasonda > 0 ? ` · ${F_DE[st.fason] || 'fasonda'} ${fmt(st.fasonda)} (buradan da girilebilir)` : ''}`); })() : null)),
       totals ? el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Renk toplamları' },
         el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), el('th', { class: 'n' }, 'Kesilecek'), el('th', { class: 'n' }, 'Kesilen'), el('th', { class: 'n' }, 'Kalan'))),
         el('tbody', {}, totals.map((t) => el('tr', {}, el('td', {}, t.color), el('td', { class: 'n' }, fmt(t.plan)), el('td', { class: 'n' }, fmt(t.done)),
@@ -2238,7 +2249,13 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       if (x.dir === 'gonder') r.sent += Number(x.qty) || 0; else { r.back += Number(x.qty) || 0; r.bad += Number(x.defect) || 0; }
       m.set(k, r);
     }
-    return [...m.values()].map((r) => ({ ...r, out: r.sent - r.back - r.bad })).sort((a, b) => FASON.indexOf(a.process) - FASON.indexOf(b.process));
+    // Dikimhane'nin fasondaki maldan girdiği adet (src:'fason') o fasonun açık gönderimlerinden düşülür, eskiden yeniye
+    const rows = [...m.values()].map((r) => ({ ...r, inhouse: 0 }));
+    for (const st of STAGES.filter((x) => x.fason)) {
+      let left = sum(movesOf(foyId).filter((x) => stageOf(x) === st.key && x.src === 'fason'), (x) => (Number(x.good) || 0) + (Number(x.defect) || 0));
+      for (const r of rows.filter((x) => x.process === st.fason && x.from === st.from)) { if (left <= 0) break; const t = Math.min(left, Math.max(0, r.sent - r.back - r.bad)); r.inhouse += t; left -= t; }
+    }
+    return rows.map((r) => ({ ...r, out: r.sent - r.back - r.bad - r.inhouse })).sort((a, b) => FASON.indexOf(a.process) - FASON.indexOf(b.process));
   }
   /** Pieces of a source stage that are at home: produced − sent out + came back good. */
   function fasonAvailable(foyId, from, rowsOverride) {
@@ -2638,7 +2655,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
         if (!fresh.some((m) => m.id === mid)) {
           const again = stationProblem(id, stageKey, color, size, qty, fresh);
           if (again) { const e = new Error(again); e.code = 'stale'; throw e; }
-          await S.db.collection('hareketler').doc(mid).set({ foyId: id, stage: stageKey, color: color || null, size: size || null, lot: pastal || null, good: qty, defect: 0, note: '', at: nowIso(), role: roleName(), uid: S.uid || null });
+          const parts = splitMove(id, stageKey, qty, 0, fresh);
+          for (const [j, pt] of parts.entries()) await S.db.collection('hareketler').doc(j ? mid + '-a' : mid).set({ foyId: id, stage: stageKey, color: color || null, size: size || null, lot: pastal || null, good: pt.good, defect: pt.defect, ...(pt.src ? { src: pt.src } : {}), note: '', at: nowIso(), role: roleName(), uid: S.uid || null });
         }
         await logHistory(id, 'hareket', `${stageLabel(stageKey)}: ${fmt(qty)} adet${color ? ' · ' + color : ''}${size ? ' · ' + size : ''}${pastal ? ' · ' + pastal : ''}`);
       });
@@ -2707,7 +2725,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
         if (!fresh.some((m) => m.id === id)) { // an earlier attempt may already have written it
           const again = validateMove(foyId, stage, color, good, defect, fresh);
           if (again) { const e = new Error(again); e.code = 'stale'; throw e; }
-          await S.db.collection('hareketler').doc(id).set({ foyId, stage, color: color || null, size: size || null, lot: lot || null, good, defect, note: String(S.drafts['u-note'] || '').trim().slice(0, 300), at: nowIso(), role: roleName(), uid: S.uid || null });
+          for (const [k, pt] of splitMove(foyId, stage, good, defect, fresh).entries()) await S.db.collection('hareketler').doc(k ? id + '-a' : id).set({ foyId, stage, color: color || null, size: size || null, lot: lot || null, good: pt.good, defect: pt.defect, ...(pt.src ? { src: pt.src } : {}), note: String(S.drafts['u-note'] || '').trim().slice(0, 300), at: nowIso(), role: roleName(), uid: S.uid || null });
         }
         await logHistory(foyId, 'hareket', `${stageLabel(stage)}: ${fmt(good)} sağlam, ${fmt(defect)} hatalı${color ? ' · ' + color : ''}${size ? ' · ' + size : ''}${lot ? ' · lot ' + lot : ''}`);
       });
