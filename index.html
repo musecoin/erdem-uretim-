@@ -48,6 +48,19 @@ button { cursor: pointer }
 .bell .n { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 999px; background: var(--stamp); color: #fff; font: 700 .72rem/20px var(--body); text-align: center; padding: 0 5px }
 .bell[aria-expanded="true"] { border-color: var(--accent) }
 @media (max-width: 440px) { .bar-in { column-gap: 8px } .brand { gap: 7px } .brand b { font-size: .98rem } .brand small { letter-spacing: .1em } .brand svg { width: 32px; height: 23px } .role-btn { padding: 0 10px; gap: 6px } .role-btn:not(.bell) svg { display: none } .bell { padding: 0 9px } }
+.cpick { position: relative; min-width: 84px }
+.cpick input { padding-right: 30px }
+.cpick .cp-btn.btn { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); height: 30px; width: 28px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: transparent }
+.nf-tab th, .nf-tab td { padding-left: 3px; padding-right: 3px }
+.nf-tab td input { min-width: 0; padding-left: 8px; padding-right: 8px }
+.nf-tab td:nth-child(2) input { width: 48px }
+.nf-tab td:nth-child(3) input { width: 60px }
+.nf-tab td:nth-child(4) input { width: 50px }
+.nf-tab td:nth-child(1) .cpick input { padding-right: 30px }
+.nf-tab td:last-child .btn { min-height: 36px; padding: 0 8px }
+.cp-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 0 }
+.chip-btn { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); font: 600 .85rem var(--body); cursor: pointer }
+.chip-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent) }
 .bell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
 .bell-list li { border-radius: 8px; padding: 8px 12px; font-size: .9rem; background: var(--chip); display: grid; gap: 2px }
 .bell-list li.new { border-left: 3px solid var(--accent) }
@@ -424,6 +437,14 @@ tr.void td { color: var(--muted) }
     return { sections: arr(o ? o.sections : f.sections), sizes: arr(o ? o.sizes : f.sizes) };
   }
   const secTotal = (s) => arr(s.lines).reduce((a, l) => a + (Number(l.quantity) || 0), 0);
+  // föy tablosundaki "Top" sütunu: kumaştan kaç top (bilgi; hesap adet üzerinden)
+  const parseRolls = (v) => { const t = String(v ?? '').trim(); if (!t) return null; const n = Number(t.replace(',', '.')); return Number.isFinite(n) && n >= 0 && n <= 99999 ? Math.round(n * 100) / 100 : NaN; };
+  function foyRolls(id) {
+    const { cut } = orderSections(id); if (!cut) return null; const m = new Map(); let total = 0, any = false;
+    for (const l of arr(cut.lines)) { const r = Number(l.rolls); if (l.rolls == null || !Number.isFinite(r)) continue; any = true; total += r; const k = norm(l.color); m.set(k, { color: l.color, n: (m.get(k)?.n || 0) + r }); }
+    return any ? { total: Math.round(total * 100) / 100, byColor: [...m.values()] } : null;
+  }
+  const rollsLine = (id) => { const r = foyRolls(id); return r ? el('p', { class: 'small', style: 'margin:0' }, el('b', {}, `Föyde yazan kumaş: ${fmt(r.total)} top`), r.byColor.length > 1 ? el('span', { class: 'muted' }, ' · ' + r.byColor.map((c) => `${c.color} ${fmt(c.n)}`).join(', ')) : null) : null; };
   const byColor = (s) => { const m = new Map(); for (const l of arr(s?.lines)) { const k = norm(l.color); const c = m.get(k) || { color: l.color, qty: 0 }; c.qty += Number(l.quantity) || 0; m.set(k, c); } return m; };
   function orderSections(id) {
     const { sections } = orderOf(id);
@@ -676,7 +697,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       lines: arr(x?.lines).slice(0, 200).filter((l) => l && s(l.color)).map((l) => {
         const q = Number.isInteger(l.quantity) && l.quantity >= 0 ? String(l.quantity) : '';
         if (l.uncertain || q === '') verify.push({ text: `"${s(x?.title) || 'Tablo'}" · ${s(l.color)}${s(l.size) ? ' ' + s(l.size) : ''}: adet ${q || 'okunamadı'} — kağıtla karşılaştırın`, ok: false });
-        return { color: s(l.color), size: s(l.size), quantity: q, flag: !!l.uncertain || q === '' };
+        return { color: s(l.color), size: s(l.size), quantity: q, rolls: '', flag: !!l.uncertain || q === '' };
       }),
     })).filter((x) => x.lines.length);
     const box = raw.modelImageBox && ['x', 'y', 'w', 'h'].every((k) => typeof raw.modelImageBox[k] === 'number' && raw.modelImageBox[k] >= 0 && raw.modelImageBox[k] <= 1) && raw.modelImageBox.w > .02 && raw.modelImageBox.h > .02 ? raw.modelImageBox : null;
@@ -689,13 +710,13 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       flags: unreadableFields,
       notes: arr(raw.notes).map(s).filter(Boolean).join('\n'), decorations: arr(raw.decorations).map(s).filter(Boolean).join(', '),
       sizes: arr(raw.sizes).filter((z) => s(z?.size)).slice(0, 20).map((z) => ({ size: s(z.size), ratio: typeof z.ratio === 'number' && z.ratio >= 0 ? String(z.ratio) : '' })),
-      sections: sections.length ? sections : [{ title: 'Kesim adetleri', kind: 'cut', printedTotal: '', lines: [{ color: '', size: '', quantity: '', flag: false }] }],
+      sections: sections.length ? sections : [{ title: 'Kesim adetleri', kind: 'cut', printedTotal: '', lines: [{ color: '', size: '', quantity: '', rolls: '', flag: false }] }],
       measurements: arr(raw.measurements).filter((m) => s(m?.name)).slice(0, 30).map((m) => ({ name: s(m.name), values: arr(m.values).filter((v) => s(v?.size) && typeof v.value === 'number').map((v) => ({ size: s(v.size), value: v.value })) })),
       verify, box, source: 'ai',
     };
   }
   const blankDraft = () => ({ head: { customer: '', partyNo: '', modelCode: '', modelName: '', productType: '', fabric: '', composition: '', labelBrand: '', cuttingDate: '', dueDate: '', workshop: '' },
-    flags: new Set(), notes: '', decorations: '', sizes: [], sections: [{ title: 'Kesim adetleri', kind: 'cut', printedTotal: '', lines: [{ color: '', size: '', quantity: '', flag: false }] }],
+    flags: new Set(), notes: '', decorations: '', sizes: [], sections: [{ title: 'Kesim adetleri', kind: 'cut', printedTotal: '', lines: [{ color: '', size: '', quantity: '', rolls: '', flag: false }] }],
     measurements: [], verify: [], box: null, source: 'manual' });
 
   async function cropBlob(file, box) {
@@ -1295,7 +1316,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
   const numIn = (v) => { const t = String(v ?? '').trim().replace(/\s/g, ''); if (!t) return null; const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return Number.isFinite(n) && n >= 0 ? n : NaN; };
   function matCalc(px) {
     const pcs = numIn(S.drafts[px + '-pcs'] ?? S.drafts[px + '-pcs-def']), per = numIn(S.drafts[px + '-per']), price = numIn(S.drafts[px + '-price']);
-    const roll = (S.drafts[px + '-grp'] || 'Aksesuar') === 'Kumaş' ? numIn(S.drafts[px + '-roll']) : null;
+    const roll = numIn(S.drafts[px + '-roll']); // kumaşta ve top halinde gelen malzemede (biye, lastik…) 1 topun boyu/ağırlığı
     const pu = S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def'] || 'adet';
     const out = { pcs, per, price, pu, error: null };
     if (Number.isNaN(pcs) || (pcs != null && !Number.isInteger(pcs))) out.error = 'Ürün adedi tam sayı olmalı.';
@@ -1777,7 +1798,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     d.notes = arr(f.notes).join('\n'); d.decorations = arr(f.decorations).join(', '); d.measurements = arr(f.measurements);
     d.sizes = arr(o.sizes).map((z) => ({ size: z.size, ratio: z.ratio == null ? '' : String(z.ratio) }));
     d.sections = o.sections.map((sec) => ({ title: sec.title || 'Kesim adetleri', kind: sec.kind || 'cut', printedTotal: sec.printedTotal == null ? '' : String(sec.printedTotal),
-      lines: arr(sec.lines).map((l) => ({ color: l.color || '', size: l.size || '', quantity: l.quantity == null ? '' : String(l.quantity), flag: false })) }));
+      lines: arr(sec.lines).map((l) => ({ color: l.color || '', size: l.size || '', quantity: l.quantity == null ? '' : String(l.quantity), rolls: l.rolls == null ? '' : String(l.rolls).replace('.', ','), flag: false })) }));
     if (!d.sections.length) d.sections = blankDraft().sections;
     d.editOf = id;
     return d;
@@ -1798,7 +1819,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       const live = moves.filter((m) => !m.reverses && !moves.some((x) => x.reverses === m.id));
       const sections = d.sections.map((x) => ({
         title: x.title.trim(), kind: x.kind, printedTotal: String(x.printedTotal).trim() ? parseQty(x.printedTotal).value : null,
-        lines: x.lines.filter((l) => l.color.trim()).map((l) => ({ color: l.color.trim(), size: l.size.trim() || null, quantity: parseQty(l.quantity).value })),
+        lines: x.lines.filter((l) => l.color.trim()).map((l) => { const r = parseRolls(l.rolls); return { color: l.color.trim(), size: l.size.trim() || null, quantity: parseQty(l.quantity).value, ...(r != null ? { rolls: r } : {}) }; }),
       })).filter((x) => x.lines.length);
       const sizes = d.sizes.map((z) => ({ size: z.size, ratio: z.ratio === '' ? null : Number(z.ratio) }));
       const newColors = new Set(sections.flatMap((x) => x.lines.map((l) => norm(l.color))));
@@ -1816,7 +1837,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       const changes = Object.entries(HEAD_LABEL).filter(([k]) => (h[k] || null) !== (f[k] == null ? null : String(f[k]))).map(([k, label]) => `${label}: ${f[k] || 'boş'} → ${h[k] || 'boş'}`);
       const notes = d.notes.split('\n').map((x) => x.trim()).filter(Boolean), decorations = d.decorations.split(',').map((x) => x.trim()).filter(Boolean);
       if (JSON.stringify(sizes) !== JSON.stringify(arr(o.sizes).map((z) => ({ size: z.size, ratio: z.ratio == null ? null : Number(z.ratio) })))) changes.push('bedenler');
-      if (JSON.stringify(sections) !== JSON.stringify(arr(o.sections).map((x) => ({ title: x.title, kind: x.kind, printedTotal: x.printedTotal ?? null, lines: arr(x.lines).map((l) => ({ color: l.color, size: l.size || null, quantity: l.quantity })) })))) changes.push('renk ve adet tabloları');
+      if (JSON.stringify(sections) !== JSON.stringify(arr(o.sections).map((x) => ({ title: x.title, kind: x.kind, printedTotal: x.printedTotal ?? null, lines: arr(x.lines).map((l) => ({ color: l.color, size: l.size || null, quantity: l.quantity, ...(l.rolls != null ? { rolls: l.rolls } : {}) })) })))) changes.push('renk ve adet tabloları');
       if (JSON.stringify(notes) !== JSON.stringify(arr(f.notes)) || JSON.stringify(decorations) !== JSON.stringify(arr(f.decorations))) changes.push('notlar');
       if (!changes.length) { S.saving = false; return setMsg('new', 'Değişiklik yok.'); }
       const at = nowIso();
@@ -1921,19 +1942,27 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
     const hd = (k, label, attrs = {}) => field(label, draftInput('nf-' + k, { ...attrs, onupdate: (v) => { d.head[k] = v; render(); } }, d.head[k]), d.flags.has(k));
     const sectionsEl = d.sections.map((s, si) => {
       const sum = s.lines.reduce((a, l) => a + (int(l.quantity) || 0), 0); const pt = int(s.printedTotal);
+      const rsum = Math.round(s.lines.reduce((a, l) => a + (parseRolls(l.rolls) || 0), 0) * 100) / 100;
       return el('div', { class: 'panel', style: 'background:var(--bg)' },
         el('div', { class: 'form' },
           field('Tablo adı', draftInput(`nf-s${si}-title`, { onupdate: (v) => { s.title = v; render(); } }, s.title)),
           field('Tür', (() => { const sel = el('select', { id: `nf-s${si}-kind`, onchange: (e) => { s.kind = e.target.value; } }, Object.entries(KIND).map(([k, v]) => el('option', { value: k, selected: s.kind === k }, v))); return sel; })()),
           field('Kağıttaki toplam', draftInput(`nf-s${si}-pt`, { inputmode: 'numeric', onupdate: (v) => { s.printedTotal = v; render(); } }, s.printedTotal))),
-        el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), el('th', {}, 'Beden'), el('th', { class: 'n' }, 'Adet'), el('th'))),
-          el('tbody', {}, s.lines.map((l, li) => el('tr', {},
-            el('td', {}, draftInput(`nf-s${si}-l${li}-c`, { 'aria-label': 'Renk', onupdate: (v) => { l.color = v; render(); } }, l.color)),
+        el('div', { class: 'scroll' }, el('table', { class: 'nf-tab' }, el('thead', {}, el('tr', {}, el('th', {}, 'Renk'), el('th', {}, 'Beden'), el('th', { class: 'n' }, 'Adet'), el('th', { class: 'n' }, 'Top'), el('th'))),
+          el('tbody', {}, s.lines.flatMap((l, li) => { const cpk = `${si}-${li}`, cpOpen = S.drafts['nf-cp'] === cpk;
+            return [el('tr', {},
+            el('td', {}, el('div', { class: 'cpick' }, draftInput(`nf-s${si}-l${li}-c`, { 'aria-label': 'Renk', onupdate: (v) => { l.color = v; render(); } }, l.color),
+              el('button', { type: 'button', class: 'btn ghost cp-btn', id: `nf-s${si}-l${li}-cp`, 'aria-label': 'Renk seç', 'aria-expanded': String(cpOpen), onclick: () => { S.drafts['nf-cp'] = cpOpen ? null : cpk; render(); } }, '▾'))),
             el('td', {}, draftInput(`nf-s${si}-l${li}-z`, { 'aria-label': 'Beden', placeholder: 'tümü', onupdate: (v) => { l.size = v; } }, l.size)),
             el('td', {}, draftInput(`nf-s${si}-l${li}-q`, { 'aria-label': 'Adet', inputmode: 'numeric', class: l.flag ? 'flag' : null, onupdate: (v) => { l.quantity = v; render(); } }, l.quantity)),
-            el('td', {}, el('button', { class: 'btn ghost', style: 'min-height:36px;padding:0 10px', 'aria-label': 'Satırı sil', onclick: () => { s.lines.splice(li, 1); clearSectionDrafts(); render(); } }, '✕'))))),
-          el('tfoot', {}, el('tr', {}, el('td', { colspan: '2' }, 'Satır toplamı'), el('td', { class: 'n ' + (Number.isInteger(pt) ? (pt === sum ? 'ok' : 'bad') : '') }, fmt(sum)), el('td'))))),
-        el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => { s.lines.push({ color: '', size: '', quantity: '', flag: false }); render(); } }, '+ Satır'),
+            el('td', {}, draftInput(`nf-s${si}-l${li}-t`, { 'aria-label': 'Top', inputmode: 'decimal', placeholder: '—', class: Number.isNaN(parseRolls(l.rolls)) ? 'flag' : null, onupdate: (v) => { l.rolls = v; render(); } }, l.rolls ?? '')),
+            el('td', {}, el('button', { class: 'btn ghost', style: 'min-height:36px;padding:0 10px', 'aria-label': 'Satırı sil', onclick: () => { s.lines.splice(li, 1); clearSectionDrafts(); render(); } }, '✕'))),
+            cpOpen ? el('tr', { class: 'cp-row' }, el('td', { colspan: '5' }, el('div', { class: 'cp-chips', role: 'group', 'aria-label': 'Renk seç' },
+              knownColors(d).map((c) => el('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(norm(c) === norm(l.color)),
+                onclick: () => { l.color = c; S.drafts[`nf-s${si}-l${li}-c`] = c; S.drafts['nf-cp'] = null; render(); } }, c)),
+              el('span', { class: 'small muted' }, knownColors(d).length ? 'Listede yoksa kutuya yazın.' : 'Henüz kayıtlı renk yok; kutuya yazın.')))) : null]; })),
+          el('tfoot', {}, el('tr', {}, el('td', { colspan: '2' }, 'Satır toplamı'), el('td', { class: 'n ' + (Number.isInteger(pt) ? (pt === sum ? 'ok' : 'bad') : '') }, fmt(sum)), el('td', { class: 'n', id: `nf-s${si}-rsum` }, rsum ? fmt(rsum) + ' top' : '—'), el('td'))))),
+        el('div', { class: 'row' }, el('button', { class: 'btn ghost', onclick: () => { s.lines.push({ color: '', size: '', quantity: '', rolls: '', flag: false }); render(); } }, '+ Satır'),
           Number.isInteger(pt) && pt !== sum ? el('span', { class: 'bad small' }, `Kağıtta ${fmt(pt)}, satırlar ${fmt(sum)}`) : null,
           d.sections.length > 1 ? el('button', { class: 'btn danger', style: 'margin-left:auto', onclick: () => { d.sections.splice(si, 1); clearSectionDrafts(); render(); } }, 'Tabloyu sil') : null));
     });
@@ -1965,6 +1994,13 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
           d.imageFailed && !S.saving ? el('button', { class: 'btn ghost', onclick: () => { d.skipImages = true; saveNewFoy(); } }, 'Görselsiz kaydet') : null,
           el('button', { class: 'btn ghost', onclick: () => { if (d.editOf) { S.editFoy = null; clearSectionDrafts(true); render(); return; } S.newFoy = null; S.photo = null; S.photoUrl = null; S.ai.msg = ''; clearSectionDrafts(true); render(); } }, 'Vazgeç'), msgLine('new'))));
   }
+  // renk seçme düğmesi: bu föydeki ve kayıtlı föylerdeki renkler, en çok kullanılan önce; aynı renk tek yazımla
+  function knownColors(d) {
+    const cnt = new Map(), add = (c, w) => { const t = String(c || '').trim(); if (!t) return; const k = norm(t); const e = cnt.get(k) || { forms: new Map(), n: 0 }; e.n += w; e.forms.set(t, (e.forms.get(t) || 0) + w); cnt.set(k, e); };
+    for (const s of d.sections) for (const l of s.lines) add(l.color, 1000);
+    for (const id of S.foyler.keys()) for (const c of foyColors(id)) add(c, 1);
+    return [...cnt.values()].sort((a, b) => b.n - a.n).slice(0, 40).map((e) => [...e.forms].sort((a, b) => b[1] - a[1])[0][0]);
+  }
   function clearSectionDrafts(all) { for (const k of Object.keys(S.drafts)) if (all ? k.startsWith('nf-') : /^nf-s\d/.test(k)) delete S.drafts[k]; }
 
   const findDupe = (h, ex) => (h.partyNo || h.modelCode) ? [...S.foyler].find(([fid, o]) => fid !== ex && !o.archived && norm(o.partyNo) === norm(h.partyNo) && norm(o.modelCode) === norm(h.modelCode)) : null;
@@ -1981,6 +2017,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
         if (!l.color.trim()) p.push(`"${s.title}": rengi boş satır var.`);
         const q = parseQty(l.quantity);
         if (q.error) p.push(`"${s.title}" · ${l.color || 'satır'}${l.size ? ' ' + l.size : ''}: adet ${q.error}.`);
+        if (Number.isNaN(parseRolls(l.rolls))) p.push(`"${s.title}" · ${l.color || 'satır'}: top sayısı geçersiz (örn. 18 veya 18,5).`);
         else if (s.kind === 'cut' && l.color.trim()) orderLines++;
       }
       if (String(s.printedTotal).trim()) { const pt = parseQty(s.printedTotal); if (pt.error) p.push(`"${s.title}": kağıttaki toplam ${pt.error}.`); }
@@ -2009,7 +2046,7 @@ Yalnızca şu biçimde tek bir JSON nesnesi döndür:
       const h = Object.fromEntries(Object.entries(d.head).map(([k, v]) => [k, String(v).trim() || null]));
       const sections = d.sections.map((s) => ({
         title: s.title.trim(), kind: s.kind, printedTotal: String(s.printedTotal).trim() ? parseQty(s.printedTotal).value : null,
-        lines: s.lines.filter((l) => l.color.trim()).map((l) => ({ color: l.color.trim(), size: l.size.trim() || null, quantity: parseQty(l.quantity).value })),
+        lines: s.lines.filter((l) => l.color.trim()).map((l) => { const r = parseRolls(l.rolls); return { color: l.color.trim(), size: l.size.trim() || null, quantity: parseQty(l.quantity).value, ...(r != null ? { rolls: r } : {}) }; }),
       })).filter((s) => s.lines.length);
       const sizes = d.sizes.map((z) => ({ size: z.size, ratio: z.ratio === '' ? null : Number(z.ratio) }));
       const dupe = findDupe(d.head);
@@ -2444,6 +2481,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
             : movesOf(id).some((m) => stageOf(m) === 'kesim') ? el('span', { class: 'small muted' }, 'Kesim başlamış')
             : canWrite() ? el('button', { class: 'btn', id: 'ko-' + id, style: 'margin-top:6px;min-height:40px', disabled: S.saving, onclick: () => sendToCut(id) }, 'Kesime gönder') : null),
         el('a', { href: '#foy-' + id, class: 'small' }, 'Föyü aç')),
+      rollsLine(id),
       !kumas.length && canWrite() ? [el('h3', {}, 'Kumaş'), el('p', { class: 'small muted', style: 'margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, 'Kumaş siparişi girilmedi.',
         el('button', { class: 'btn ghost', id: px + '-topgo', style: 'min-height:36px', onclick: () => { setMatGroup(px, 'Kumaş'); setTimeout(() => { const t = document.getElementById(px + '-per'); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true }); } }); } }, 'Top hesapla'))] : null,
       kumas.length ? [el('h3', {}, 'Kumaş'), el('div', { class: 'scroll' }, el('table', { class: 'qt', 'aria-label': 'Kumaş' },
@@ -2486,8 +2524,8 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
             field('Ürün başına sarf', el('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:6px' }, draftInput(px + '-per', { inputmode: 'decimal', placeholder: 'örn. 45', onupdate: upd }),
               el('select', { id: px + '-perunit', 'aria-label': 'Sarf birimi', onchange: (e) => { S.drafts[px + '-perunit'] = e.target.value; upd(); } },
                 Object.keys(PER_TO).map((u) => el('option', { value: u, selected: (S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def']) === u }, u))))),
-            group === 'Kumaş' ? field('1 top =', el('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center' },
-              draftInput(px + '-roll', { inputmode: 'decimal', placeholder: 'örn. 25', onupdate: upd }), el('span', { id: px + '-rollu', class: 'small' }, (S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def']) === 'g' ? 'kg' : 'm'))) : null,
+            field(group === 'Kumaş' ? '1 top =' : '1 top = (top halinde geliyorsa)', el('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center' },
+              draftInput(px + '-roll', { inputmode: 'decimal', placeholder: group === 'Kumaş' ? 'örn. 25' : 'örn. 50', onupdate: upd }), el('span', { id: px + '-rollu', class: 'small' }, (S.drafts[px + '-perunit'] || S.drafts[px + '-perunit-def']) === 'g' ? 'kg' : 'm'))),
             el('div', { id: px + '-qtyrow', style: 'display:contents' },
               field('Miktar', draftInput(px + '-qty', { inputmode: 'decimal', placeholder: '0' })),
               field('Birim', sel(px + '-unit', group === 'Kumaş' ? ['top', 'kg', 'm'] : ['adet', 'm', 'kg', 'top'], group === 'Kumaş' ? 'top' : 'adet'))),
@@ -2637,6 +2675,7 @@ JSON döndür: {"firma": irsaliyenin gönderildiği (alıcı) firma veya atölye
         return el('section', { class: 'panel st-card', 'aria-label': `${f.partyNo || ''} ${f.modelCode || ''}` },
           el('div', { class: 'st-head sh' }, canPhoto() && S.msg['ph-' + id] ? el('div', { style: 'flex-basis:100%' }, msgLine('ph-' + id)) : null, sheetBlock(id, f), canPhoto() ? photoQuick(id, f) : foyThumb(f),
             el('div', { style: 'min-width:0' }, el('div', { class: 'st-id' }, f.partyNo || '—', ' · ', el('span', { style: 'color:var(--accent)' }, f.modelCode || '—')), f.fabric && mode !== 'malzeme' ? el('div', { class: 'small muted' }, 'Kumaş: ' + f.fabric) : null)),
+          KUM || mode === 'all' ? rollsLine(id) : null,
           b.length ? balanceShort(b) : el('p', { class: 'muted small' }, 'Henüz giriş yok.'),
           canWrite() ? el('button', { class: 'btn ghost', id: 'dg-pick-' + id, style: 'justify-self:start;min-height:36px', onclick: () => { d['dg-foy'] = id; reset('dg-mat', 'dg-matx', 'dg-col', 'dg-colx', 'dg-unit', 'dg-qty'); render(); setTimeout(() => document.getElementById('dg-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); } }, 'Bu föye giriş yap') : null);
       }));
